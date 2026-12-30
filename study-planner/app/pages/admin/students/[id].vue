@@ -29,6 +29,8 @@ const share = (done: number, total: number) => (total ? `${done} of ${total} (${
         </div>
       </section>
 
+      <AdminEasyHome :id="id" :name="s.name" :on="s.easyHome" />
+
       <section class="card space-y-4">
         <h2 class="text-lg font-bold">Upcoming exams</h2>
         <p v-if="!s.exams.length" class="text-sm text-slate-500">No upcoming exams.</p>

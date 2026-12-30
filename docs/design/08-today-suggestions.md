@@ -1,6 +1,6 @@
 # 08 Easy home
 
-Status: DESIGN. Built so far: the rule in section 5 (step 1), not used by any screen yet. Updated 30 December 2026. Builds on [02-services.md](02-services.md), [03-scheduling-engine.md](03-scheduling-engine.md) and [07-pages.md](07-pages.md).
+Status: DESIGN. Built so far: the rule in section 5 (step 1), and the switch and choice log in section 9 (step 2). No student screen uses them yet. Updated 30 December 2026. Builds on [02-services.md](02-services.md), [03-scheduling-engine.md](03-scheduling-engine.md) and [07-pages.md](07-pages.md).
 
 ## 1. Goal
 
@@ -194,11 +194,11 @@ The alert also shows how much of that day's other work was done. "Our planning" 
 
 ## 9. Trial## 9. Trial
 
-**Switch:** a list of student ids in `app_config` (key `easy_home`), set from the student's page in admin and read by `/api/init`. Off by default. The student never sees it. Not in `student.settings`, because the engine reads those.
+**Switch:** the student ids in `app_config` (key `easy_home`, `{"18": true}`), set from the student's page in admin and read by `/api/init`. Off by default. The student never sees it. Not in `student.settings`, because the engine reads those.
 
 **Order:** Eren, then one kid for 1 to 2 weeks, then everyone or nobody. Afterwards the losing version is deleted.
 
-**Log:** a small new table `home_choices` with one row per action: student, day, action (`must_shown`, `add`, `not_today`, `not_finished`, `catch_up`, `cant_today`, `undo`), level, whether it was a must, topics. Raw facts only.
+**Log:** a small new table `home_choices` with one row per action: student, day, action (`must_shown`, `add`, `not_today`, `not_finished`, `catch_up`, `cant_today`, `undo`), level, topics with their name and date at that moment. A must is written once a day, so a choice on a must can be recognised. Saved with `POST /api/home/choices`. Raw facts only.
 
 **It works if** topics are still done before the test and the kid keeps using it. Every missed must is looked at. Often "our planning": fix the engine before more kids get easy home.
 

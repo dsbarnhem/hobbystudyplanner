@@ -378,3 +378,16 @@ CREATE TABLE IF NOT EXISTS parent_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_parent_messages_profile ON parent_messages (profile_id, id);
+
+-- Easy home: what the student chose, for the trial and to see why a must was missed. Topics keep their name and date of that moment.
+CREATE TABLE IF NOT EXISTS home_choices (
+  id SERIAL PRIMARY KEY,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  action VARCHAR(16) NOT NULL,
+  level VARCHAR(16),
+  topics JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_home_choices_profile ON home_choices (profile_id, day);

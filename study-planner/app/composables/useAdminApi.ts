@@ -99,6 +99,7 @@ export function useAdminApi() {
     logout: () => call('POST', 'logout', {}),
     listStudents: () => call<{ students: AdminStudent[] }>('GET', 'students', undefined, { today: localIsoDate() }),
     getStudent: (id: number) => call<AdminStudentDetail>('GET', `students/${id}`, undefined, { today: localIsoDate() }),
+    setEasyHome: (id: number, on: boolean) => call<{ on: boolean }>('PUT', `students/${id}/easy-home`, { on }),
     listMessages: () => call<{ messages: ParentMessageRow[] }>('GET', 'messages'),
     sendMessage: (profileId: number | null, body: string) => call<{ sent: number }>('POST', 'messages', { profileId, body }),
     deleteMessage: (id: number) => call('DELETE', `messages/${id}`),

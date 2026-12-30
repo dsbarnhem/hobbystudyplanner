@@ -108,6 +108,7 @@ Escalation order for a new task: empty slot, then move tasks, then `extended` (s
 - `topic_comments`: `topic_id, profile_id, parent_id, body <= 1000`. One level of replies. Deleted by the writer or the owner of the note.
 - `topic_reads`: `topic_id, profile_id, seen_at`. Gives "new" and the number of new comments.
 
+- `home_choices`: `profile_id, day, action, level, topics`. What the student chose on easy home ([08](08-today-suggestions.md)).
 - `parent_messages`: `profile_id, body <= 300, seen_at`. From the admin to one student, or one row for each. `seen_at` is set by "Got it".
 
 These are not in the snapshot, so Levi and the engine never see them.
@@ -125,7 +126,7 @@ These are not in the snapshot, so Levi and the engine never see them.
 
 `agent_issues.detail.runId` points to the run. `npm run agent:export` writes it all to a file, one JSON object per line. The log is written by `withUsage`, so every AI call that goes through it is in the log.
 
-`app_config` keys: `agent_debug` (debug logging on/off), `levi_system_prompt` (the admin's version of Levi's prompt; no row = the default in `server/agent/prompts/system.ts`), `admin_login` (wrong admin PIN tries and lockout), `checkin:<profile id>` (day and subject of the last check-in), `ai_limits` (monthly budget and daily limit per student), `levi_review` (state and last 14 daily reports). The admin area (`/admin`, PIN in env `ADMIN_PIN`) edits only the prompt and the AI limits; its pages are in [07](07-pages.md).
+`app_config` keys: `agent_debug` (debug logging on/off), `levi_system_prompt` (the admin's version of Levi's prompt; no row = the default in `server/agent/prompts/system.ts`), `admin_login` (wrong admin PIN tries and lockout), `checkin:<profile id>` (day and subject of the last check-in), `ai_limits` (monthly budget and daily limit per student), `easy_home` (students with the easy home page), `levi_review` (state and last 14 daily reports). The admin area (`/admin`, PIN in env `ADMIN_PIN`) edits only the prompt, the AI limits and the easy home switch; its pages are in [07](07-pages.md).
 
 ## 5. The snapshot
 The engine, the rules and the agent all read one pure object, `ScheduleSnapshot`: `{ today, days, exams, topics, tasks, commitments, rules, settings }`. Built by `loadSnapshot(profileId, today)`. Nothing in `shared/` reads the DB or the clock.

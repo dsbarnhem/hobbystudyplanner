@@ -40,6 +40,8 @@ export interface InitData {
   streak: number
   profile: StudentProfile | null
   agentEnabled?: boolean
+  /** The admin gave this student the easy home page. */
+  easyHome?: boolean
 }
 
 export interface ProposedItem {

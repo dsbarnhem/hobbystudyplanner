@@ -3,11 +3,12 @@ import { autoParkMoves } from '#shared/utils/reshuffle'
 import { computeStreak } from '#shared/utils/streak'
 import { AgendaService } from '../services'
 import { ensureDefaultTasks } from '../utils/db'
+import { hasEasyHome } from '../utils/easy-home'
 
 export default defineApiHandler(async (event) => {
   const profileId = requireProfileId(event)
   const { today } = parseQuery(event, z.object({ today: isoDateSchema }))
-  const [loaded, profile] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId)])
+  const [loaded, profile, easyHome] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId), hasEasyHome(profileId)])
   let snapshot = loaded
 
   // Top up default vocab tasks through the horizon (idempotent).
@@ -23,5 +24,5 @@ export default defineApiHandler(async (event) => {
   }
 
   const agentEnabled = Boolean(useRuntimeConfig().public.agentEnabled && serverConfig().geminiApiKey)
-  return ok({ snapshot, streak: computeStreak(snapshot.items, today, snapshot.overrides), profile, agentEnabled })
+  return ok({ snapshot, streak: computeStreak(snapshot.items, today, snapshot.overrides), profile, agentEnabled, easyHome })
 })
