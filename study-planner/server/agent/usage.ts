@@ -16,9 +16,11 @@ export interface Usage {
   cachedTokens: number
   /** Includes thinking. */
   outputTokens: number
+  /** The thinking alone. */
+  thoughtTokens: number
 }
 
-export const noUsage = (): Usage => ({ requests: 0, failed: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0 })
+export const noUsage = (): Usage => ({ requests: 0, failed: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, thoughtTokens: 0 })
 
 /** In dollars. */
 export function costOf(model: string, u: Pick<Usage, 'inputTokens' | 'cachedTokens' | 'outputTokens'>): number {
@@ -44,6 +46,7 @@ export function meter(client: LlmClient, used: Usage): LlmClient {
         used.inputTokens += reply.usage?.inputTokens ?? 0
         used.cachedTokens += reply.usage?.cachedTokens ?? 0
         used.outputTokens += (reply.usage?.outputTokens ?? 0) + (reply.usage?.thoughtTokens ?? 0)
+        used.thoughtTokens += reply.usage?.thoughtTokens ?? 0
         return reply
       } catch (err) {
         used.failed++
@@ -73,7 +76,7 @@ export function aiBlock(l: AiLimits, used: { today: number; lastMinute: number; 
   return used.lastMinute >= PER_MINUTE ? 'ai_slow_down' : null
 }
 
-export interface UsageRow extends Usage {
+export interface UsageRow extends Omit<Usage, 'thoughtTokens'> {
   day: string
   feature: string
   student: string | null

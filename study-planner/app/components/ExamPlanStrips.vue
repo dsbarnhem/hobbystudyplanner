@@ -97,13 +97,14 @@ const gone = (e: PreviewEntry) => e.mark === 'out' || e.mark === 'later' || e.ma
         <b>📝 {{ s.subject }}: {{ s.title }}</b>
         <span class="text-slate-600 dark:text-slate-300">{{ formatDate(s.examDate) }}</span>
       </p>
-      <div class="flex items-stretch gap-2">
-        <button type="button" class="btn btn-soft !min-h-0 !px-2.5" :disabled="offsetOf(s) === 0" :aria-label="t('ui.preview.earlier')" @click="shift(s, -1)">←</button>
-        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2 @xl:grid-cols-4">
+      <!-- Phone: the arrows go below, so the days get the full width -->
+      <div class="flex items-stretch gap-2 max-sm:flex-wrap">
+        <button type="button" class="btn btn-soft !px-2.5 max-sm:order-1 max-sm:flex-1 sm:!min-h-0" :class="{ 'max-sm:!hidden': !maxOffset(s) }" :disabled="offsetOf(s) === 0" :aria-label="t('ui.preview.earlier')" @click="shift(s, -1)">←</button>
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2 max-sm:basis-full @xl:grid-cols-4">
           <div
             v-for="d in s.days.slice(offsetOf(s), offsetOf(s) + VISIBLE)"
             :key="d.day.date"
-            class="rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-[#202938]"
+            class="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 text-xs break-words hyphens-auto text-[#202938]"
             :class="d.isExam ? 'ring-2 ring-inset ring-amber-500' : ''"
           >
             <p class="text-sm font-semibold">{{ formatDate(d.day.date) }}</p>
@@ -119,7 +120,7 @@ const gone = (e: PreviewEntry) => e.mark === 'out' || e.mark === 'later' || e.ma
                 class="flex flex-wrap items-center gap-x-1 rounded-md px-1.5 py-0.5"
                 :class="e.mark === 'new' || e.mark === 'in' ? 'bg-[#F5E9A9] font-semibold' : ''"
               >
-                <span :class="{ 'line-through': gone(e) }">{{ e.topic }}</span>
+                <span class="min-w-0" :class="{ 'line-through': gone(e) }">{{ e.topic }}</span>
                 <span v-if="e.mark !== 'same'" class="text-[11px]">{{ markLabel(e.mark, e.otherDate) }}</span>
               </li>
               <li v-for="e in d.others" :key="`o${e.key}`" class="px-1.5 py-0.5">{{ e.subject }}: {{ e.topic }}</li>
@@ -127,7 +128,7 @@ const gone = (e: PreviewEntry) => e.mark === 'out' || e.mark === 'later' || e.ma
             </ul>
           </div>
         </div>
-        <button type="button" class="btn btn-soft !min-h-0 !px-2.5" :disabled="offsetOf(s) >= maxOffset(s)" :aria-label="t('ui.preview.later2')" @click="shift(s, 1)">→</button>
+        <button type="button" class="btn btn-soft !px-2.5 max-sm:order-1 max-sm:flex-1 sm:!min-h-0" :class="{ 'max-sm:!hidden': !maxOffset(s) }" :disabled="offsetOf(s) >= maxOffset(s)" :aria-label="t('ui.preview.later2')" @click="shift(s, 1)">→</button>
       </div>
     </section>
   </div>

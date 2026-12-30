@@ -37,7 +37,7 @@ export function useLeviExplain() {
     const message = t('ui.assistant.plan.explainAsk')
     const history = [...chatLog.value]
     try {
-      const reply = await api.copilotStream(message, history, () => {}, chatSessionId.value, describeOptions(options))
+      const reply = await api.copilotStream(message, history, () => {}, chatSessionId.value, describeOptions(options), undefined, true)
       if (mine !== seq || epoch !== chatEpoch.value) return
       if (reply.sessionId) setChatSession(reply.sessionId)
       chatLog.value.push({ role: 'user', text: message }, { role: 'assistant', text: reply.replyText })

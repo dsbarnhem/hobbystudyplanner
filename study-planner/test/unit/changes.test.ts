@@ -63,6 +63,28 @@ describe('resolveItemPatch', () => {
     expect(resolveItemPatch(parked, { status: 'done' }, { ...s(), items: [parked] })).toMatchObject({ ok: true, next: { status: 'done' } })
   })
 
+  it('an exam topic done before its day moves to today, even on a rest day', () => {
+    const topic = item({ kind: 'exam_prep', examId: 1, scheduledDate: '2026-12-16' })
+    const base = { ...s(), items: [topic], overrides: [{ date: TODAY, dayType: 'rest' as const, session: 'normal' as const }] }
+    expect(resolveItemPatch(topic, { status: 'done' }, base)).toMatchObject({ ok: true, next: { status: 'done', scheduledDate: TODAY } })
+    // Unticking a wrong tap can put it back.
+    const done = { ...topic, status: 'done' as const, scheduledDate: TODAY }
+    expect(resolveItemPatch(done, { status: 'pending', scheduledDate: '2026-12-16' }, { ...base, items: [done] })).toMatchObject({ ok: true, next: { status: 'pending', scheduledDate: '2026-12-16' } })
+  })
+
+  it('done keeps the day for overdue topics, already done topics and every other kind', () => {
+    const keeps = [
+      item({ kind: 'exam_prep', examId: 1, scheduledDate: '2026-12-10' }),
+      item({ kind: 'exam_prep', examId: 1, scheduledDate: '2026-12-16', status: 'done' }),
+      item({ kind: 'homework', scheduledDate: '2026-12-16' }),
+      item({ kind: 'vocab', scheduledDate: '2026-12-16' }),
+      item({ kind: 'revision', examId: 1, scheduledDate: '2026-12-16' })
+    ]
+    for (const i of keeps) {
+      expect(resolveItemPatch(i, { status: 'done' }, { ...s(), items: keeps })).toMatchObject({ ok: true, next: { status: 'done', scheduledDate: i.scheduledDate } })
+    }
+  })
+
   it('changing the kind of an item on an unchanged past date is not blocked by in_past', () => {
     const past = item({ kind: 'homework', scheduledDate: '2026-12-10' })
     expect(resolveItemPatch(past, { kind: 'vocab' }, { ...s(), items: [past] })).toMatchObject({ ok: true })

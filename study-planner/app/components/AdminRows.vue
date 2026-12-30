@@ -26,6 +26,9 @@ async function load(to = 0) {
   }
 }
 
+/** The AI run it was about, when the app noted it. */
+const runOf = (row: Record<string, unknown>) => (row.detail as { runId?: number } | null | undefined)?.runId
+
 const isLong = (v: unknown) => (typeof v === 'object' && v !== null) || (typeof v === 'string' && v.length > 200)
 function show(column: string, v: unknown) {
   if (v === null || v === '') return '–'
@@ -55,6 +58,7 @@ onMounted(() => load())
               </dd>
             </template>
           </dl>
+          <NuxtLink v-if="runOf(row)" :to="`/admin/agents/runs/${runOf(row)}`" class="btn btn-soft mt-2">See the run</NuxtLink>
         </li>
       </ul>
       <AdminPager :offset="offset" :count="page.rows.length" :page-size="page.pageSize" :has-more="page.hasMore" :disabled="busy" @go="load" />

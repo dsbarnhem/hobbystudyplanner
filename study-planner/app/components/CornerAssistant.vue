@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { spokenText } from '#shared/utils/languages'
 import { ApiError, type ChatSummary, type ProposedItem } from '~/composables/useApi'
 
 const { t } = useI18n()
@@ -43,6 +44,8 @@ const comingSoon = ref(false)
 const { chatLog: log } = usePlanner()
 const pendingItem = ref<ProposedItem | null>(null)
 const confirmingItem = ref(false)
+/** The run behind the card in the chat, to log what the student did with it. */
+let cardRun: number | undefined
 const pendingSubjects = ref<string[] | null>(null)
 const confirmingSubjects = ref(false)
 const logEl = ref<HTMLElement | null>(null)
@@ -66,10 +69,15 @@ const resizing = ref(false)
 const hydrated = ref(false)
 
 const isMobile = computed(() => vw.value < 640)
-// Bottom offset leaves room for the mobile bottom nav (~5rem).
-const bottomOffset = computed(() => (isMobile.value ? 80 : MARGIN))
+/** Height of the on-screen keyboard. It covers the page without resizing it, so the chat has to move up itself. */
+const keyboard = ref(0)
+/** A phone on its side: the chat covers the menu, there is no room for both. */
+const isShort = computed(() => vh.value < 500)
+// Phones and tablets have the bottom menu (~5rem), up to Tailwind's `lg` like in the layout.
+const menuOffset = computed(() => (vw.value < 1024 ? 80 : MARGIN))
+const bottomOffset = computed(() => (keyboard.value ? keyboard.value + 8 : isShort.value ? 8 : menuOffset.value))
 const maxW = computed(() => Math.max(MIN_W, vw.value - MARGIN * 2))
-const maxH = computed(() => Math.max(MIN_H, vh.value - bottomOffset.value - MARGIN))
+const maxH = computed(() => vh.value - bottomOffset.value - (keyboard.value || isShort.value ? 8 : MARGIN))
 
 const panelStyle = computed(() => {
   const safe = {
@@ -77,7 +85,7 @@ const panelStyle = computed(() => {
     bottom: `calc(${bottomOffset.value}px + env(safe-area-inset-bottom))`
   }
   if (isMobile.value) {
-    return { ...safe, left: 'calc(0.5rem + env(safe-area-inset-left))', right: 'calc(0.5rem + env(safe-area-inset-right))', height: `${Math.min(maxH.value, Math.round(vh.value * 0.8))}px` }
+    return { ...safe, left: 'calc(0.5rem + env(safe-area-inset-left))', right: 'calc(0.5rem + env(safe-area-inset-right))', height: `${keyboard.value ? maxH.value : Math.min(maxH.value, Math.round(vh.value * 0.8))}px` }
   }
   const w = maximized.value ? Math.min(vw.value * 0.9, 900) : size.value.w
   const h = maximized.value ? vh.value * 0.85 : size.value.h
@@ -85,12 +93,16 @@ const panelStyle = computed(() => {
 })
 const launcherStyle = computed(() => ({
   right: 'calc(1rem + env(safe-area-inset-right))',
-  bottom: `calc(${bottomOffset.value}px + env(safe-area-inset-bottom))`
+  bottom: `calc(${menuOffset.value}px + env(safe-area-inset-bottom))`
 }))
 
 function measure() {
   vw.value = window.innerWidth
   vh.value = window.innerHeight
+  const view = window.visualViewport
+  // Not while zoomed in; the small differences are browser bars.
+  const covered = view && view.scale < 1.05 ? Math.round(vh.value - view.height - view.offsetTop) : 0
+  keyboard.value = covered > 120 ? covered : 0
 }
 
 function save() {
@@ -105,6 +117,8 @@ function save() {
 onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
+  window.visualViewport?.addEventListener('resize', measure)
+  window.visualViewport?.addEventListener('scroll', measure)
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
@@ -120,12 +134,17 @@ onMounted(() => {
   if (open.value) focusInput()
 })
 onBeforeUnmount(() => {
-  if (import.meta.client) window.removeEventListener('resize', measure)
+  if (!import.meta.client) return
+  window.removeEventListener('resize', measure)
+  window.visualViewport?.removeEventListener('resize', measure)
+  window.visualViewport?.removeEventListener('scroll', measure)
 })
 
 watch([open, maximized, size], save, { deep: true })
 
 function focusInput() {
+  // On a touch screen this would open the keyboard over the chat: the student taps the box when they want to type.
+  if (window.matchMedia('(pointer: coarse)').matches) return
   nextTick(() => inputEl.value?.focus({ preventScroll: true }))
 }
 
@@ -156,6 +175,7 @@ watch(
 )
 watch(checkinReply, (reply) => {
   if (!reply) return
+  cardRun = reply.runId
   pendingItem.value = reply.proposedItem ?? null
   pendingSubjects.value = reply.proposedSubjects ?? null
   void proposeFromLevi(reply, true)
@@ -272,6 +292,7 @@ async function send(message: string) {
     if (stale()) return
     if (reply.sessionId) setChatSession(reply.sessionId)
     log.value.push({ role: 'assistant', text: reply.replyText })
+    cardRun = reply.runId
     pendingItem.value = reply.proposedItem ?? null
     pendingSubjects.value = reply.proposedSubjects ?? null
     scrollLog()
@@ -395,8 +416,15 @@ async function confirmProposedItem() {
   confirmingItem.value = false
   if (ok) {
     pendingItem.value = null
+    api.proposalOutcome({ outcome: 'accepted', intent: 'add_item', runId: cardRun })
     notify(t('ui.assistant.itemAdded'))
   }
+}
+
+function rejectCard(intent: 'add_item' | 'update_subjects') {
+  if (intent === 'add_item') pendingItem.value = null
+  else pendingSubjects.value = null
+  api.proposalOutcome({ outcome: 'rejected', intent, runId: cardRun })
 }
 
 async function confirmProposedSubjects() {
@@ -407,6 +435,7 @@ async function confirmProposedSubjects() {
   confirmingSubjects.value = false
   if (ok) {
     pendingSubjects.value = null
+    api.proposalOutcome({ outcome: 'accepted', intent: 'update_subjects', runId: cardRun })
     notify(t('ui.assistant.subjectsUpdated'))
   }
 }
@@ -555,7 +584,7 @@ async function confirmProposedSubjects() {
               <button class="btn btn-primary !min-h-11 flex-1" type="button" :disabled="confirmingItem" @click="confirmProposedItem">
                 {{ t('ui.add.submit') }}
               </button>
-              <button class="btn btn-soft !min-h-11 !px-3" type="button" @click="pendingItem = null; api.proposalRejected('add_item')">{{ t('ui.dismiss') }}</button>
+              <button class="btn btn-soft !min-h-11 !px-3" type="button" @click="rejectCard('add_item')">{{ t('ui.dismiss') }}</button>
             </div>
           </div>
 
@@ -574,7 +603,7 @@ async function confirmProposedSubjects() {
               <button class="btn btn-primary !min-h-11 flex-1" type="button" :disabled="confirmingSubjects" @click="confirmProposedSubjects">
                 {{ t('ui.assistant.saveSubjects') }}
               </button>
-              <button class="btn btn-soft !min-h-11 !px-3" type="button" @click="pendingSubjects = null; api.proposalRejected('update_subjects')">{{ t('ui.dismiss') }}</button>
+              <button class="btn btn-soft !min-h-11 !px-3" type="button" @click="rejectCard('update_subjects')">{{ t('ui.dismiss') }}</button>
             </div>
           </div>
 
@@ -593,11 +622,12 @@ async function confirmProposedSubjects() {
 
         <!-- Composer -->
         <div v-show="!showingChats" class="space-y-2 border-t border-indigo-100 bg-white px-4 pb-4 pt-3 dark:border-slate-700 dark:bg-slate-800">
-          <div v-if="log.length > 0" class="flex flex-wrap gap-2">
+          <div v-if="log.length > 0 && !keyboard && !isShort" class="flex flex-wrap gap-2">
             <button class="val-chip" type="button" :disabled="sending" @click="openModal({ name: 'ExamManager', props: {} })">{{ t('ui.assistant.planExam') }}</button>
             <button class="val-chip" type="button" :disabled="sending" @click="send(t('ui.assistant.catchUpMsg'))">{{ t('ui.assistant.catchUp') }}</button>
             <button class="val-chip" type="button" :disabled="sending" @click="send(t('ui.assistant.tiredMsg'))">{{ t('ui.assistant.tired') }}</button>
           </div>
+          <SpeakButton :disabled="sending || showingChats" @text="input += spokenText(input, $event)" />
           <form class="flex items-end gap-2" @submit.prevent="send(input)">
             <textarea
               ref="inputEl"
@@ -625,7 +655,7 @@ async function confirmProposedSubjects() {
     <button
       v-if="!open"
       type="button"
-      class="val-launcher fixed z-40 block size-20 rounded-full bg-slate-200 shadow-xl ring-4 ring-indigo-300 transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 sm:size-24 dark:bg-slate-700 dark:ring-indigo-400"
+      class="val-launcher fixed z-40 block size-16 rounded-full bg-slate-200 shadow-xl ring-4 ring-indigo-300 transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 sm:size-20 lg:size-24 dark:bg-slate-700 dark:ring-indigo-400"
       :style="launcherStyle"
       :aria-label="unread ? t('ui.assistant.openUnread') : t('ui.assistant.open')"
       @click="open = true"

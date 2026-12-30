@@ -69,6 +69,8 @@ export interface CopilotReply {
   /** A check-in with nothing to say. */
   skipped?: boolean
   uiAction?: AgentUiAction
+  /** The logged run behind this reply. */
+  runId?: number
   remembered?: string[]
   settingsUpdated?: boolean
 }
@@ -177,9 +179,11 @@ export function useApi() {
     sessionId?: string | null,
     openProposal?: OpenProposal | null,
     /** What the student has on screen, for a question they asked themselves. */
-    uiContext?: UiContext
+    uiContext?: UiContext,
+    /** The app asks by itself, for the options card. */
+    explain = false
   ): Promise<CopilotReply> {
-    const body = { today: localIsoDate(), message, history: history.slice(-6), ...(sessionId ? { sessionId } : {}), ...(openProposal ? { openProposal } : {}), ...(uiContext ? { uiContext } : {}) }
+    const body = { today: localIsoDate(), message, history: history.slice(-6), ...(sessionId ? { sessionId } : {}), ...(openProposal ? { openProposal } : {}), ...(uiContext ? { uiContext } : {}), ...(explain ? { explain } : {}) }
     const plain = () => call<CopilotReply>('POST', '/api/ai/copilot', body)
     let envelope: ApiResponse<CopilotReply> | null = null
     let status = 0
@@ -291,9 +295,9 @@ export function useApi() {
     listChats: () => call<{ sessions: ChatSummary[] }>('GET', '/api/ai/sessions'),
     getChat: (id: string) => call<{ messages: { role: 'user' | 'assistant'; text: string }[] }>('GET', `/api/ai/sessions/${id}`),
     deleteChat: (id: string) => call<unknown>('DELETE', `/api/ai/sessions/${id}`),
-    /** Fire-and-forget: tells the developer log that the student dismissed a Levi proposal. */
-    proposalRejected: (intent: 'add_item' | 'update_subjects' | 'edit_plan') => {
-      void call<unknown>('POST', '/api/ai/feedback', { kind: 'proposal_rejected', intent }).catch(() => {})
+    /** Fire-and-forget: tells the log what the student did with a proposal of Levi. */
+    proposalOutcome: (b: { outcome: 'accepted' | 'rejected' | 'replaced'; intent: 'add_item' | 'update_subjects' | 'edit_plan'; runId?: number; option?: { id: string; recommended: boolean } }) => {
+      void call<unknown>('POST', '/api/ai/feedback', { ...b }).catch(() => {})
     },
     /** Updates the AI part of a revision note; free when the topic notes did not change. */
     revisionSummary: (taskId: number) => mutate<{ updated: boolean }>('POST', '/api/ai/revision-summary', { taskId }),

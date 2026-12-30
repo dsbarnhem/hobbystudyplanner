@@ -15,7 +15,7 @@ import { dateRange } from './dates'
 import { distributeTopics, planWithRevision } from './exam-plan'
 import { appendToNote, MAX_NOTE_CHARS, noteOf, noteToText, noteTooLong } from './notes'
 import { colorForSubject } from './palette'
-import { clampItemMinutes, defaultMinutesForKind, isRevisionName, isVocabPracticeName } from './workload'
+import { clampItemMinutes, defaultMinutesForKind, isRevisionName, isStudyTopic, isVocabPracticeName } from './workload'
 import { checkPlacement, defaultDayType, examById, findOverride, isNoStudyDay, type PlacementError } from './rules'
 
 // Pure validation + in-memory application of edits (tasks, exams, calendar days, subjects, rules).
@@ -117,6 +117,7 @@ export function isEmptyItemPatch(p: ItemPatch): boolean {
  * Applies a patch to a task under the hard rules.
  * - exam_prep and revision require an existing exam and take its subject.
  * - homework moves only inside its window.
+ * - an exam topic done before its day moves to today, on any kind of day: finished work is never refused.
  * - a changed date, kind, language or exam (or planning a spillover task again) re-runs the hard placement check.
  */
 export function resolveItemPatch(
@@ -127,8 +128,11 @@ export function resolveItemPatch(
   if (isEmptyItemPatch(patch)) return bad('nothing_to_update')
 
   const kind = patch.kind ?? item.kind
-  const date = patch.scheduledDate ?? item.scheduledDate
   const status = patch.status ?? item.status
+  const doneEarly =
+    patch.status === 'done' && item.status !== 'done' && patch.scheduledDate === undefined &&
+    kind === 'exam_prep' && isStudyTopic(item) && item.scheduledDate > snapshot.today
+  const date = doneEarly ? snapshot.today : patch.scheduledDate ?? item.scheduledDate
   const topic = patch.topicOrSection !== undefined ? clean(patch.topicOrSection) : item.topicOrSection
   if (!topic) return bad('validation')
   const notes = patch.addNote !== undefined ? appendToNote(patch.notes ?? noteOf(item, snapshot.topics), patch.addNote) : patch.notes ?? item.notes
@@ -148,7 +152,7 @@ export function resolveItemPatch(
     : null
   if (!subject) return bad('validation')
 
-  const moved = date !== item.scheduledDate
+  const moved = !doneEarly && date !== item.scheduledDate
   const reclassified = kind !== item.kind || examId !== item.examId || language !== (item.language ?? null)
   if (status !== 'spillover' && (moved || reclassified || (item.status === 'spillover' && status === 'pending'))) {
     const basis = !moved && item.status !== 'spillover' && date < snapshot.today ? { ...snapshot, today: date } : snapshot
@@ -319,7 +323,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
       const firstItemId = Math.min(0, ...snapshot.items.map((i) => i.id)) - 1
       const rows = draft.items.map((i) => ({
         date: i.scheduledDate!,
-        kind: (isRevisionName(i.topicOrSection) ? 'revision' : 'exam_prep') as TaskKind,
+        kind: (i.kind ?? 'exam_prep') as TaskKind,
         topicOrSection: i.topicOrSection,
         estMinutes: clampItemMinutes(i.estMinutes ?? defaultMinutesForKind('exam_prep', snapshot.settings))
       }))
@@ -375,13 +379,14 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
           .filter((i) => i.examId === exam.id && i.kind === 'exam_prep' && i.status === 'done')
           .map((i) => lc(i.topicOrSection))
       )
+      const hasRevision = snapshot.items.some((i) => i.examId === exam.id && i.kind === 'revision')
       const seen = new Set<string>()
       const topics: string[] = []
       for (const raw of change.topics) {
         const name = clean(raw)
         if (!name) continue
         const key = lc(name)
-        if (doneNames.has(key) || seen.has(key) || isVocabPracticeName(name)) continue
+        if (doneNames.has(key) || seen.has(key) || isVocabPracticeName(name) || (hasRevision && isRevisionName(name))) continue
         seen.add(key)
         topics.push(name)
       }

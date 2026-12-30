@@ -1,7 +1,7 @@
 /**
  * Clears every piece of per-profile client state (planner useState keys + per-profile localStorage).
  * Lives apart from usePlanner so useApi can call it on a 401 without a circular import.
- * Keep the key list in sync with the useState keys in usePlanner.ts.
+ * Keep the key list in sync with the useState keys in usePlanner.ts and useEarlyDone.ts.
  */
 const LOCAL_KEYS = ['val.checkinDismissedDate', 'val.madeProgressIds', 'val.lastCheckin', 'val.chatSession']
 
@@ -26,6 +26,7 @@ export function usePlannerReset() {
   const checkinDay = useState<string>('planner.checkinDay', () => '')
   const chatEpoch = useState<number>('planner.chatEpoch', () => 0)
   const madeProgressIds = useState<number[]>('planner.madeProgressIds', () => [])
+  const earlyDoneDays = useState<Record<number, string>>('planner.earlyDoneDays', () => ({}))
   const activeProposal = useState<unknown>('planner.activeProposal', () => null)
   const planOpen = useState<boolean>('planner.planOpen', () => false)
   const planEpoch = useState<number>('planner.planEpoch', () => 0)
@@ -55,6 +56,7 @@ export function usePlannerReset() {
     checkinInFlight.value = false
     checkinDay.value = ''
     madeProgressIds.value = []
+    earlyDoneDays.value = {}
     activeProposal.value = null
     planOpen.value = false
     engineThinking.value = false

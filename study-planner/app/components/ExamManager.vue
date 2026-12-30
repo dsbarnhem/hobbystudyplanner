@@ -108,8 +108,8 @@ async function submitNewExam() {
         <textarea v-model="addForm.topicsText" class="input mt-1 min-h-28 text-sm" :placeholder="t('ui.exams.topicsPlaceholder')" required />
       </label>
       <div class="flex justify-end gap-2">
-        <button class="btn btn-soft !min-h-10 text-xs" type="button" @click="showAdd = false">{{ t('ui.cancel') }}</button>
-        <button class="btn btn-primary !min-h-10 text-xs" type="submit" :disabled="addBusy">{{ t('ui.exams.planButton') }}</button>
+        <button class="btn btn-soft !min-h-10 pointer-coarse:!min-h-11 text-xs" type="button" @click="showAdd = false">{{ t('ui.cancel') }}</button>
+        <button class="btn btn-primary !min-h-10 pointer-coarse:!min-h-11 text-xs" type="submit" :disabled="addBusy">{{ t('ui.exams.planButton') }}</button>
       </div>
     </form>
 
@@ -121,16 +121,16 @@ async function submitNewExam() {
         type="button"
         role="tab"
         :aria-selected="exam.id === selected?.id"
-        class="inline-flex min-h-12 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition"
+        class="inline-flex min-h-12 items-center gap-2 rounded-full border-2 px-4 text-left text-sm font-bold transition"
         :class="[
           exam.id === selected?.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200',
           isPast(exam) ? 'opacity-70' : ''
         ]"
         @click="pick(exam.id)"
       >
-        <span class="size-3 rounded-full ring-2 ring-white/70" :style="{ backgroundColor: exam.color }" />
+        <span class="size-3 shrink-0 rounded-full ring-2 ring-white/70" :style="{ backgroundColor: exam.color }" />
         {{ exam.subject }} · {{ formatDate(exam.examDate) }}
-        <span class="text-xs font-semibold opacity-80">({{ daysLabel(exam.examDate) }})</span>
+        <span class="shrink-0 text-xs font-semibold opacity-80">({{ daysLabel(exam.examDate) }})</span>
       </button>
       <button
         v-if="past.length"

@@ -1,5 +1,5 @@
 import type { IsoDate, Locale, ProposedChange, ScheduleSnapshot, StudySession, UiText, WeekdayKey } from '../types/planner'
-import { checkAgenda, type AgendaStatus } from './agenda'
+import { checkAgenda, newlyFullDays, type AgendaStatus } from './agenda'
 import { summarizeChange } from './change-summary'
 import { planChanges, type ChangeError, type PlanChangesResult } from './changes'
 import { effectiveDayType, effectiveSession } from './rules'
@@ -155,9 +155,8 @@ function escalateFullDays(
   fullDays: IsoDate[],
   snapshot: ScheduleSnapshot,
   locale: Locale
-): { escalations: ProposedChange[]; remainingFull: IsoDate[] } {
+): ProposedChange[] {
   const escalations: ProposedChange[] = []
-  const remainingFull: IsoDate[] = []
   // Order: weekends/vacations first for max, school days backwards for extended.
   const sorted = [...fullDays].sort((a, b) => b.localeCompare(a))
   for (const date of sorted) {
@@ -173,11 +172,9 @@ function escalateFullDays(
     if (chosen) {
       const body = { op: 'set_day' as const, startDate: date, endDate: date, session: chosen }
       escalations.push({ ...body, summary: summarizeChange(body, snapshot, locale) })
-    } else {
-      remainingFull.push(date)
     }
   }
-  return { escalations, remainingFull }
+  return escalations
 }
 
 function finalize(
@@ -201,6 +198,9 @@ function finalize(
   const impact = computeImpact(snapshot, all.snapshot, changes, moves.length)
   if (impact.usesExtended) warnings.push({ code: 'uses_extended', text: { key: 'agenda.warning.uses_extended' } })
   if (impact.usesMax) warnings.push({ code: 'uses_max', text: { key: 'agenda.warning.uses_max' } })
+  for (const date of newlyFullDays(snapshot, all.snapshot)) {
+    warnings.push({ code: 'day_too_full', text: { key: 'agenda.warning.day_too_full', params: { date: formatDay(date, ctx.locale) } } })
+  }
   return { ok: true, option: { changes, warnings, impact }, after: all.snapshot }
 }
 
@@ -228,7 +228,7 @@ function build(requested: ProposedChange[], snapshot: ScheduleSnapshot, params: 
   const impacted: Move[] = [...last].map(([itemId, to]) => ({ itemId, to }))
 
   // Escalation ladder for any days still over their normal session budget.
-  const { escalations, remainingFull } = escalateFullDays(check.fullDays, check.after, ctx.locale)
+  const escalations = escalateFullDays(check.fullDays, check.after, ctx.locale)
 
   let done = finalize(requested, impacted, escalations, after, snapshot, ctx, true)
   // A knock-on move that does not fit is parked. That includes one that lands on the request's own day and would put the request itself in breach of a rule.
@@ -246,10 +246,7 @@ function build(requested: ProposedChange[], snapshot: ScheduleSnapshot, params: 
     done = finalize(requested, impacted, escalations, after, snapshot, ctx, true)
   }
   if (!done.ok) return done
-  for (const date of remainingFull) {
-    done.option.warnings.push({ code: 'day_too_full', text: { key: 'agenda.warning.day_too_full', params: { date: formatDay(date, ctx.locale) } } })
-  }
-  const status: AgendaStatus = impacted.some((m) => !m.to && !isVocab(m.itemId, after)) ? 'doesnt_fit' : remainingFull.length ? 'tight' : (impacted.length || escalations.length) ? 'fixed' : 'clean'
+  const status: AgendaStatus = impacted.some((m) => !m.to && !isVocab(m.itemId, after)) ? 'doesnt_fit' : tooFull(done.option) ? 'tight' : (impacted.length || escalations.length) ? 'fixed' : 'clean'
   return { ok: true, status, requestedAfter: after, asked, impacted, blockedByWindow, option: done.option }
 }
 
@@ -276,6 +273,9 @@ function otherDay(changes: ProposedChange[], snapshot: ScheduleSnapshot, params:
   }
   return null
 }
+
+/** The plan puts more on some day than it can hold. Every option is measured in `finalize`, wherever it came from. */
+const tooFull = (o: Candidate['option']) => o.warnings.some((w) => w.code === 'day_too_full')
 
 const optionKey = (changes: ProposedChange[]) => JSON.stringify(changes.map(({ summary: _summary, ...c }) => JSON.stringify(c)).sort())
 
@@ -339,7 +339,7 @@ export function propose(changes: ProposedChange[], snapshot: ScheduleSnapshot, p
         ...alt.cascade.filter((m) => !fromRepairs(m.itemId)).map((m) => ({ itemId: m.itemId, to: m.to }))
       ]
       const done = finalize(changes, moves, [], first.requestedAfter, snapshot, ctx, true)
-      if (done.ok) found.push({ option: done.option, status: alt.unplacedItemIds.length ? 'doesnt_fit' : 'fixed' })
+      if (done.ok) found.push({ option: done.option, status: alt.unplacedItemIds.length ? 'doesnt_fit' : tooFull(done.option) ? 'tight' : 'fixed' })
     }
   }
 
@@ -351,9 +351,10 @@ export function propose(changes: ProposedChange[], snapshot: ScheduleSnapshot, p
     return true
   })
 
-  // Rank: clean without extended/max first, then extended, then max, then doesnt_fit.
+  // Rank: clean without extended/max first, then extended, then max, then a day that is too full, then doesnt_fit.
   const rank = (c: Candidate) => {
-    if (c.status === 'doesnt_fit') return 3
+    if (c.status === 'doesnt_fit') return 4
+    if (tooFull(c.option)) return 3
     if (c.option.impact.usesMax) return 2
     if (c.option.impact.usesExtended) return 1
     return 0

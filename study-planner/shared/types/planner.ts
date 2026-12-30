@@ -174,6 +174,8 @@ export interface ItemMove {
 }
 
 export interface DraftStudyItem {
+  /** Set on the revision session the planner adds itself. Everything else is a topic, whatever it is called. */
+  kind?: 'revision'
   topicOrSection: string
   /** null = no free slot before the exam; the student must pick a date or drop it. */
   scheduledDate: IsoDate | null

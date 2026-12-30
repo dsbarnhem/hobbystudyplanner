@@ -255,14 +255,14 @@ onMounted(() => {
           <div v-if="form.subjects.length > 0" class="flex flex-wrap gap-1.5">
             <template v-for="(s, i) in form.subjects" :key="s">
               <form v-if="renamingIdx === i" class="inline-flex items-center gap-1" @submit.prevent="commitRename" @keydown.esc="renamingIdx = null">
-                <input v-model="renameDraft" class="input !min-h-9 !w-36 text-xs" :aria-label="t('ui.profile.renameSubject')" />
-                <button class="btn btn-primary !min-h-9 !px-3 text-xs" type="submit" :disabled="renameBusy || !renameDraft.trim()">{{ t('ui.save') }}</button>
-                <button class="btn btn-soft !min-h-9 !px-2.5 text-xs" type="button" @click="renamingIdx = null">✕</button>
+                <input v-model="renameDraft" class="input !min-h-9 pointer-coarse:!min-h-11 !w-36 text-xs" :aria-label="t('ui.profile.renameSubject')" />
+                <button class="btn btn-primary !min-h-9 pointer-coarse:!min-h-11 !px-3 text-xs" type="submit" :disabled="renameBusy || !renameDraft.trim()">{{ t('ui.save') }}</button>
+                <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !px-2.5 text-xs" type="button" @click="renamingIdx = null">✕</button>
               </form>
-              <span v-else class="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1.5 text-xs font-semibold text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200">
+              <span v-else class="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1.5 text-xs pointer-coarse:py-0 pointer-coarse:pr-0 font-semibold text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200">
                 {{ s }}
-                <button type="button" class="rounded-full px-1 hover:bg-indigo-200 dark:hover:bg-indigo-800" :aria-label="t('ui.profile.renameSubject')" @click="startRename(i)">✎</button>
-                <button type="button" class="ml-0.5 rounded-full px-1 hover:bg-indigo-200 dark:hover:bg-indigo-800" :aria-label="t('ui.remove')" @click="removeSubject(i)">✕</button>
+                <button type="button" class="rounded-full px-1 pointer-coarse:size-11 hover:bg-indigo-200 dark:hover:bg-indigo-800" :aria-label="t('ui.profile.renameSubject')" @click="startRename(i)">✎</button>
+                <button type="button" class="ml-0.5 rounded-full px-1 pointer-coarse:ml-0 pointer-coarse:size-11 hover:bg-indigo-200 dark:hover:bg-indigo-800" :aria-label="t('ui.remove')" @click="removeSubject(i)">✕</button>
               </span>
             </template>
           </div>
@@ -271,7 +271,7 @@ onMounted(() => {
             <button class="btn btn-soft shrink-0" type="button" :disabled="!newSubject.trim()" @click="addSubject()">+</button>
           </div>
           <div v-if="suggestions.length > 0" class="flex flex-wrap gap-1.5">
-            <button v-for="s in suggestions" :key="s" type="button" class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200" @click="addSubject(s)">
+            <button v-for="s in suggestions" :key="s" type="button" class="rounded-full bg-slate-100 px-3 py-1.5 text-xs pointer-coarse:min-h-11 font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200" @click="addSubject(s)">
               + {{ s }}
             </button>
           </div>
@@ -285,9 +285,9 @@ onMounted(() => {
             <li v-for="(lang, idx) in form.vocabLanguages" :key="lang" class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-sm dark:bg-slate-800/70">
               <span class="font-medium">{{ idx + 1 }}. {{ lang }}</span>
               <div class="flex items-center gap-1">
-                <button type="button" class="btn btn-soft !min-h-8 !px-2 text-xs" :disabled="idx === 0" @click="moveVocabLang(idx, -1)">↑</button>
-                <button type="button" class="btn btn-soft !min-h-8 !px-2 text-xs" :disabled="idx === form.vocabLanguages.length - 1" @click="moveVocabLang(idx, 1)">↓</button>
-                <button type="button" class="btn btn-danger !min-h-8 !px-2 text-xs" :aria-label="t('ui.remove')" @click="removeVocabLang(idx)">✕</button>
+                <button type="button" class="btn btn-soft !min-h-8 pointer-coarse:!min-h-11 !px-2 text-xs" :disabled="idx === 0" @click="moveVocabLang(idx, -1)">↑</button>
+                <button type="button" class="btn btn-soft !min-h-8 pointer-coarse:!min-h-11 !px-2 text-xs" :disabled="idx === form.vocabLanguages.length - 1" @click="moveVocabLang(idx, 1)">↓</button>
+                <button type="button" class="btn btn-danger !min-h-8 pointer-coarse:!min-h-11 !px-2 text-xs" :aria-label="t('ui.remove')" @click="removeVocabLang(idx)">✕</button>
               </div>
             </li>
           </ul>

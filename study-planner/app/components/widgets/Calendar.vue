@@ -73,6 +73,9 @@ const isSmall = ref(false)
 const isWide = ref(false)
 const fillsHeight = computed(() => props.fill === true && isWide.value)
 
+/** Calendar page on a phone: a month of bars instead of tasks with text. */
+const showsDots = computed(() => props.fill === true && isSmall.value)
+
 const KIND_ICONS: Record<TaskKind, string> = { homework: '✏️', vocab: '💬', exam_prep: '📖', revision: '🔁' }
 const KIND_ORDER: Record<TaskKind, number> = { exam_prep: 1, revision: 2, homework: 3, vocab: 4 }
 
@@ -217,7 +220,7 @@ if (props.fill) {
 }
 
 const fcView = computed(() => {
-  if (props.fill) return isSmall.value || pickedView.value === 'week' ? 'dayGridWeek' : 'dayGridMonth'
+  if (props.fill) return !isSmall.value && pickedView.value === 'week' ? 'dayGridWeek' : 'dayGridMonth'
   if (props.view === 'week') return 'dayGridWeek'
   if (props.view === 'month') return isSmall.value ? 'dayGridWeek' : 'dayGridMonth'
   return isSmall.value ? 'dayGridWeek' : 'dayGridMonth'
@@ -239,7 +242,8 @@ const options = computed(() => ({
     shownDays.value = { from: isoOf(arg.view.currentStart), to: addDays(isoOf(arg.view.currentEnd), -1) }
   },
   events: events.value,
-  editable: !picking.value,
+  // Too small to drag on a phone: the day below has a button to move a task.
+  editable: !picking.value && !showsDots.value,
   ...(fcView.value === 'dayGridWeek' ? { dayHeaderFormat: { weekday: 'short' as const, day: 'numeric' as const } } : {}),
   ...(isSmall.value
     ? { moreLinkContent: (arg: { num: number }) => `+${arg.num}` }
@@ -248,7 +252,7 @@ const options = computed(() => ({
   eventBackgroundColor: 'transparent',
   eventBorderColor: 'transparent',
   // With a fixed height, show as many tasks as fit in the day.
-  dayMaxEvents: fillsHeight.value ? true : 3,
+  dayMaxEvents: showsDots.value ? false : fillsHeight.value ? true : 3,
   eventDurationEditable: false,
   dayCellClassNames: dayCellClassNames.value,
   dateClick: (info: DateClickArg) => {
@@ -307,13 +311,13 @@ onMounted(() => {
       <button type="button" class="btn btn-soft !px-3 !text-2xl xl:!px-4" :aria-label="t('ui.calendar.previous')" @click="calendar?.getApi().prev()">‹</button>
       <button type="button" class="btn btn-soft !px-3 !text-2xl xl:!px-4" :aria-label="t('ui.calendar.next')" @click="calendar?.getApi().next()">›</button>
       <button type="button" class="btn btn-soft !px-3 xl:!px-4" @click="calendar?.getApi().gotoDate(today)">{{ t('ui.calendar.today') }}</button>
-      <h2 class="order-last w-full text-lg font-extrabold first-letter:uppercase sm:order-none sm:ml-1 sm:w-auto xl:ml-2 xl:text-xl" aria-live="polite">{{ title }}</h2>
+      <h2 class="text-lg font-extrabold first-letter:uppercase max-sm:order-1 max-sm:flex-1 max-sm:basis-[45%] sm:ml-1 xl:ml-2 xl:text-xl" aria-live="polite">{{ title }}</h2>
       <div v-if="fill && !isSmall" class="ml-auto flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-700" role="group" :aria-label="t('ui.calendar.view')">
         <button
           v-for="v in (['month', 'week'] as const)"
           :key="v"
           type="button"
-          class="min-h-9 rounded-xl px-3 text-sm font-semibold xl:px-4"
+          class="min-h-9 rounded-xl px-3 pointer-coarse:min-h-11 text-sm font-semibold xl:px-4"
           :class="pickedView === v ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
           :aria-pressed="pickedView === v"
           @click="pickedView = v"
@@ -321,7 +325,7 @@ onMounted(() => {
           {{ t(`ui.calendar.${v}`) }}
         </button>
       </div>
-      <button type="button" class="btn !px-3 xl:!px-4" :class="[picking ? 'btn-soft' : 'btn-primary', fill && !isSmall ? '' : 'ml-auto']" @click="togglePicking">
+      <button type="button" class="btn !px-3 xl:!px-4" :class="[picking ? 'btn-soft' : 'btn-primary', fill && !isSmall ? '' : 'ml-auto', 'max-sm:order-1']" @click="togglePicking">
         {{ picking ? t('ui.cancel') : t('ui.vacation.button') }}
       </button>
     </div>
@@ -347,11 +351,11 @@ onMounted(() => {
     </div>
 
     <ClientOnly>
-      <div :class="fill ? 'cal-fill lg:min-h-0 lg:flex-1' : ''">
+      <div :class="fill ? ['cal-fill lg:min-h-0 lg:flex-1', { 'cal-dots': showsDots }] : ''">
         <FullCalendar ref="calendar" :options="options">
           <template #dayCellContent="arg">
             <span class="day-num">{{ arg.dayNumberText }}</span>
-            <span class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+            <span v-if="!showsDots" class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
               <span
                 v-for="b in vocabByDay.get(isoOf(arg.date))"
                 :key="b.id"
@@ -372,8 +376,12 @@ onMounted(() => {
               :style="{ '--chip': arg.event.extendedProps.color }"
               :title="arg.event.title"
             >
+              <span v-if="showsDots" class="sr-only">{{ arg.event.title }}</span>
+              <span v-if="showsDots && arg.event.extendedProps.exam" aria-hidden="true">🎯</span>
+              <template v-if="!showsDots">
               <span class="task-chip-subject"><span class="task-chip-icon mr-1">{{ arg.event.extendedProps.icon }}</span>{{ arg.event.extendedProps.subject }}</span>
               <span class="task-chip-topic">{{ arg.event.extendedProps.topic }}</span>
+              </template>
             </div>
           </template>
         </FullCalendar>

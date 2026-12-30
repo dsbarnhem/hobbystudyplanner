@@ -190,6 +190,51 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_created_at ON ai_usage (created_at DESC);
 
+-- What happened in that run. Still no text, so these facts are kept as long as the costs. `trigger` is what started it.
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS trigger VARCHAR(16);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS session_id UUID;
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS prompt_version VARCHAR(40);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS status VARCHAR(16);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS error VARCHAR(500);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS ms INT;
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS thought_tokens INT;
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS intent VARCHAR(32);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS facts JSONB;
+-- What the student did with what Levi proposed: accepted, rejected or replaced. NULL with an intent other than chat_only = no answer.
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS outcome VARCHAR(16);
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS outcome_detail JSONB;
+ALTER TABLE ai_usage ADD COLUMN IF NOT EXISTS outcome_at TIMESTAMPTZ;
+
+-- The instructions and tools sent with a request, stored once per version.
+CREATE TABLE IF NOT EXISTS ai_prompts (
+  hash CHAR(64) PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  system TEXT NOT NULL,
+  tools JSONB NOT NULL
+);
+
+-- Every AI request of a run with its answer, student names taken out. Deleted after 90 days (server/utils/ai-usage.ts) or with the profile.
+-- `contents` leaves out the first `same_as_before` messages, which are those of the step before.
+CREATE TABLE IF NOT EXISTS ai_steps (
+  run_id BIGINT NOT NULL REFERENCES ai_usage(id) ON DELETE CASCADE,
+  step INT NOT NULL,
+  profile_id INT REFERENCES student_profile(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  prompt_hash CHAR(64) NOT NULL REFERENCES ai_prompts(hash),
+  same_as_before INT NOT NULL,
+  contents JSONB NOT NULL,
+  options JSONB NOT NULL,
+  answer JSONB,
+  error VARCHAR(500),
+  retries INT NOT NULL DEFAULT 0,
+  ms INT NOT NULL,
+  usage JSONB,
+  PRIMARY KEY (run_id, step)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_steps_created_at ON ai_steps (created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_steps_prompt_hash ON ai_steps (prompt_hash);
+
 -- App-wide switches, e.g. agent_debug (npm run agent:debug -- on|off).
 CREATE TABLE IF NOT EXISTS app_config (
   key VARCHAR(64) PRIMARY KEY,

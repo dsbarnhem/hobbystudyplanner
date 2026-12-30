@@ -127,7 +127,7 @@ export function summarizeChange(change: Body, snapshot: ScheduleSnapshot, locale
       if (p.subject) parts.push(t.subject(p.subject))
       if (p.kind) parts.push(t.kind(p.kind))
       if (p.examId !== undefined) parts.push(p.examId == null ? t.noExam : t.exam(snapshot.exams.find((e) => e.id === p.examId)?.title ?? `#${p.examId}`))
-      if (p.status) parts.push(t.status(p.status))
+      if (p.status && !(p.status === 'pending' && p.scheduledDate)) parts.push(t.status(p.status))
       return t.editItem(cur?.topicOrSection ?? t.unknown, parts.join(', '))
     }
     case 'delete_item':

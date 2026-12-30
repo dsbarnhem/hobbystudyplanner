@@ -198,7 +198,7 @@ async function submitAdd() {
     >
       <span>{{ t('ui.scope.showing', { label: scopeLabel }) }}</span>
       <button
-        class="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-200 dark:ring-indigo-700"
+        class="inline-flex min-h-8 pointer-coarse:min-h-11 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-200 dark:ring-indigo-700"
         type="button"
         :aria-label="t('ui.scope.clear')"
         @click="resetScreen()"
@@ -220,7 +220,7 @@ async function submitAdd() {
             v-for="s in subjectOptions"
             :key="s"
             type="button"
-            class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition pointer-coarse:min-h-11"
             :class="form.subject === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700'"
             @click="form.subject = s"
           >
@@ -268,12 +268,15 @@ async function submitAdd() {
       </button>
     </div>
 
-    <div v-for="g in groups" :key="g.kind" :class="{ 'opacity-50': !g.allowed }">
+    <p v-if="!isScoped && allEmpty" class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500 sm:hidden">{{ t('ui.specialDay.nothingPlanned') }}</p>
+
+    <!-- Phone: only the groups with something in them; adding goes through the button at the top. -->
+    <div v-for="g in groups" :key="g.kind" :class="{ 'opacity-50': !g.allowed, 'max-sm:hidden': !g.items.length }">
       <div class="mb-1 flex items-center justify-between gap-2">
         <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ t(`ui.kind.${g.kind}`) }}</h3>
         <button
           v-if="g.allowed"
-          class="flex size-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-700 dark:text-slate-200"
+          class="flex size-8 pointer-coarse:size-11 max-sm:hidden items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-700 dark:text-slate-200"
           type="button"
           :aria-label="t('ui.checklist.addTo', { section: t(`ui.kind.${g.kind}`) })"
           :title="t('ui.checklist.addTo', { section: t(`ui.kind.${g.kind}`) })"
@@ -313,12 +316,14 @@ async function submitAdd() {
               :max="windowOf(item)!.max ?? undefined"
               :aria-label="t('ui.add.date')"
             />
-            <button class="btn btn-primary !min-h-10 !px-3 text-xs" type="submit" :disabled="editBusy || !editTitle.trim()">
+            <button class="btn btn-primary !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs" type="submit" :disabled="editBusy || !editTitle.trim()">
               {{ t('ui.save') }}
             </button>
-            <button class="btn btn-soft !min-h-10 !px-3 text-xs" type="button" @click="cancelRename">
+            <button class="btn btn-soft !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs" type="button" @click="cancelRename">
               {{ t('ui.cancel') }}
             </button>
+            <!-- On a phone the row keeps its width for the task itself -->
+            <button class="btn btn-danger ml-auto !px-3 text-xs sm:!hidden" type="button" @click="confirmRemove(item)">{{ t('ui.remove') }}</button>
           </form>
           <div v-else class="flex items-center gap-2 sm:gap-3">
             <button
@@ -331,7 +336,7 @@ async function submitAdd() {
               <span v-if="item.status === 'done'">✓</span>
             </button>
             <button class="min-w-0 flex-1 py-1 text-left" type="button" @click="openTaskBook(item.id, 'day')">
-              <p class="truncate font-semibold hover:text-indigo-600 dark:hover:text-indigo-300" :class="{ 'text-slate-400 line-through': item.status === 'done' }">
+              <p class="font-semibold leading-snug break-words hyphens-auto hover:text-indigo-600 sm:truncate dark:hover:text-indigo-300" :class="{ 'text-slate-400 line-through': item.status === 'done' }">
                 {{ item.topicOrSection }}
               </p>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -359,7 +364,7 @@ async function submitAdd() {
               ✎
             </button>
             <button
-              class="btn btn-danger !min-h-11 !px-3 text-xs"
+              class="btn btn-danger !min-h-11 !px-3 text-xs max-sm:!hidden"
               type="button"
               :aria-label="t('ui.remove')"
               :title="t('ui.remove')"

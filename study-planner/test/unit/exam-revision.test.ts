@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ProposedChange } from '../../shared/types/planner'
 import { planChanges } from '../../shared/utils/changes'
-import { addRevisionTask, displacedByRevision, planWithRevision, REVISION_TITLES } from '../../shared/utils/exam-plan'
+import { REVISION_TITLES } from '../../shared/utils/workload'
+import { addRevisionTask, displacedByRevision, planWithRevision } from '../../shared/utils/exam-plan'
 import { validateAiPlan } from '../../shared/utils/exam-plan-ai'
 import { exam, item, snap } from './helpers'
 
@@ -63,13 +64,17 @@ describe('revision task', () => {
   })
   it('exam tomorrow: only the revision item, today', () => {
     const d = planWithRevision([], { ...EXAM, examDate: '2026-12-15' }, snap(), 'en')
-    expect(d.items).toEqual([{ topicOrSection: 'Revise all topics', scheduledDate: '2026-12-14', estMinutes: 80 }])
+    expect(d.items).toEqual([{ kind: 'revision', topicOrSection: 'Revise all topics', scheduledDate: '2026-12-14', estMinutes: 80 }])
   })
-  it('does not duplicate when a revision-like topic exists', () => {
-    const d = planWithRevision(['Chapter 1', 'Herhaling hoofdstuk 2'], EXAM, snap(), 'en')
-    expect(d.items).toHaveLength(2)
-    const e = planWithRevision(['Review notes'], EXAM, snap(), 'en')
-    expect(e.items).toHaveLength(1)
+  it('a topic called "Review ..." or "Herhaling ..." is a normal topic: the revision is still added', () => {
+    const d = planWithRevision(['Chapter 1', 'Review chapter 2', 'Herhaling hoofdstuk 3'], EXAM, snap(), 'en')
+    expect(d.items).toHaveLength(4)
+    expect(d.items.filter((i) => i.kind === 'revision')).toEqual([expect.objectContaining({ topicOrSection: 'Revise all topics', scheduledDate: '2026-12-17' })])
+  })
+  it('does not add the revision twice when the student lists it too', () => {
+    const d = planWithRevision(['Chapter 1', 'Revise all topics'], EXAM, snap(), 'en')
+    expect(d.items.map((i) => i.topicOrSection)).toEqual(['Chapter 1', 'Revise all topics'])
+    expect(d.items[1]).toMatchObject({ kind: 'revision', scheduledDate: '2026-12-17' })
   })
   it('uses student revisionMinutes setting', () => {
     const s = snap({ settings: { revisionMinutes: 60 } })

@@ -1,36 +1,91 @@
 import { AGENT_MODEL } from '../agent/config'
 import { createLlm } from '../agent/llm'
+import { failed, recorder, storedSteps, type RunFacts, type RunStep } from '../agent/run-log'
 import { aiBlock, costOf, DEFAULT_LIMITS, meter, noUsage, type AiBlock, type AiLimits, type Usage, type UsageRow } from '../agent/usage'
-import type { LlmClient } from '../harness'
+import { describeLlmError, type LlmClient } from '../harness'
+import { loadProfileNames, redactNames } from './agent-issues'
 import { useDb } from './db'
-import { errorText, logError } from './error-log'
+import { errorText, logError, scrubMessage } from './error-log'
 
-// One row in ai_usage per question or button press. The limits are ours; Google's own spending cap is the hard stop,
+// One row in ai_usage per run (a question, a button press, a background job) and one in ai_steps per request to the model. The limits are ours; Google's own spending cap is the hard stop,
 // so when the table can't be read or written, the AI keeps working.
 
 const KEY = 'ai_limits'
-export type AiFeature = 'chat' | 'checkin' | 'note_buttons' | 'revision_summary' | 'daily_review'
+const KEEP_STEPS_DAYS = 90
+const PRUNE_PROBABILITY = 0.02
 
-/** Runs `work` with a counted Gemini client and saves what it used, also when it fails. */
+export type AiFeature = 'chat' | 'plan_explanation' | 'checkin' | 'note_buttons' | 'revision_summary' | 'daily_review'
+
+/** What started a run: the student, their first visit of the day, the daily job, or the admin. */
+export type AiTrigger = 'student' | 'first_visit' | 'daily' | 'admin'
+
+/**
+ * Runs `work` with a Gemini client and saves what it used and did, also when it fails. `work` can add to `run` what only
+ * it knows; `run.id` is filled in once it is saved.
+ */
 export async function withUsage<T>(
-  by: { apiKey: string; feature: AiFeature; profileId?: number; maxRetries?: number },
-  work: (client: LlmClient) => Promise<T>
+  by: { apiKey: string; feature: AiFeature; trigger?: AiTrigger; profileId?: number; maxRetries?: number },
+  work: (client: LlmClient, run: RunFacts) => Promise<T>
 ): Promise<T> {
   const used = noUsage()
+  const steps: RunStep[] = []
+  const run: RunFacts = { status: 'ok' }
+  const started = Date.now()
   try {
-    return await work(meter(createLlm(by.apiKey, by.maxRetries), used))
+    return await work(meter(recorder(createLlm(by.apiKey, by.maxRetries), steps), used), run)
+  } catch (err) {
+    failed(run, describeLlmError(err))
+    throw err
   } finally {
-    if (used.requests) await saveUsage(by.feature, by.profileId ?? null, used)
+    if (used.requests) await saveRun(by, used, run, steps, Date.now() - started)
   }
 }
 
-async function saveUsage(feature: AiFeature, profileId: number | null, u: Usage): Promise<void> {
+async function saveRun(by: { feature: AiFeature; trigger?: AiTrigger; profileId?: number }, u: Usage, run: RunFacts, steps: RunStep[], ms: number): Promise<void> {
+  const profileId = by.profileId ?? null
+  const sql = useDb()
+  // First only what the limits need, so they keep working whatever happens to the rest.
   try {
-    await useDb()`INSERT INTO ai_usage (feature, profile_id, model, requests, failed, input_tokens, cached_tokens, output_tokens, cost)
-      VALUES (${feature}, ${profileId}, ${AGENT_MODEL}, ${u.requests}, ${u.failed}, ${u.inputTokens}, ${u.cachedTokens}, ${u.outputTokens}, ${costOf(AGENT_MODEL, u)})`
+    const rows = await sql`INSERT INTO ai_usage (feature, profile_id, model, requests, failed, input_tokens, cached_tokens, output_tokens, cost)
+      VALUES (${by.feature}, ${profileId}, ${AGENT_MODEL}, ${u.requests}, ${u.failed}, ${u.inputTokens}, ${u.cachedTokens}, ${u.outputTokens}, ${costOf(AGENT_MODEL, u)})
+      RETURNING id`
+    run.id = Number(rows[0]!.id)
   } catch (err) {
-    await logError({ source: 'ai_usage', code: 'usage_not_saved', message: errorText(err), detail: { feature }, profileId })
+    await logError({ source: 'ai_usage', code: 'usage_not_saved', message: errorText(err), detail: { feature: by.feature }, profileId })
+    return
   }
+  const { id } = run
+  try {
+    const names = await loadProfileNames()
+    const { prompts, rows } = storedSteps(steps, (text) => redactNames(text, names))
+    const facts = { tools: run.tools ?? [], skills: run.skills ?? [], warnings: run.warnings ?? [] }
+    await sql.transaction((tx) => [
+      tx`UPDATE ai_usage SET trigger = ${by.trigger ?? 'student'}, session_id = ${run.sessionId ?? null}, prompt_version = ${run.promptVersion?.slice(0, 40) ?? null},
+          status = ${run.status}, error = ${run.error ? scrubMessage(run.error) : null}, ms = ${ms}, thought_tokens = ${u.thoughtTokens}, intent = ${run.intent ?? null},
+          facts = ${JSON.stringify(facts)}::jsonb
+        WHERE id = ${id}`,
+      ...prompts.map((p) => tx`INSERT INTO ai_prompts (hash, system, tools) VALUES (${p.hash}, ${p.system}, ${p.tools}::jsonb) ON CONFLICT (hash) DO NOTHING`),
+      ...rows.map((r) => tx`INSERT INTO ai_steps (run_id, step, profile_id, prompt_hash, same_as_before, contents, options, answer, error, retries, ms, usage)
+        VALUES (${id}, ${r.step}, ${profileId}, ${r.promptHash}, ${r.sameAsBefore}, ${r.contents}::jsonb, ${r.options}::jsonb, ${r.answer}::jsonb,
+          ${r.error ? scrubMessage(r.error) : null}, ${r.retries}, ${r.ms}, ${r.usage}::jsonb)`)
+    ])
+    if (Math.random() < PRUNE_PROBABILITY) {
+      await sql.transaction((tx) => [
+        tx`DELETE FROM ai_steps WHERE created_at < NOW() - make_interval(days => ${KEEP_STEPS_DAYS})`,
+        tx`DELETE FROM ai_prompts p WHERE p.created_at < NOW() - INTERVAL '1 day' AND NOT EXISTS (SELECT 1 FROM ai_steps s WHERE s.prompt_hash = p.hash)`
+      ])
+    }
+  } catch (err) {
+    await logError({ source: 'ai_usage', code: 'run_not_saved', message: errorText(err), detail: { feature: by.feature }, profileId })
+  }
+}
+
+export type RunOutcome = 'accepted' | 'rejected' | 'replaced'
+
+/** What the student did with the proposal of that run. The first answer counts. */
+export async function saveOutcome(profileId: number, runId: number, outcome: RunOutcome, detail: Record<string, unknown> | null): Promise<void> {
+  await useDb()`UPDATE ai_usage SET outcome = ${outcome}, outcome_detail = ${detail ? JSON.stringify(detail) : null}::jsonb, outcome_at = NOW()
+    WHERE id = ${runId} AND profile_id = ${profileId} AND outcome IS NULL`
 }
 
 export async function loadLimits(): Promise<AiLimits> {

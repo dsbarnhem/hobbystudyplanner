@@ -28,7 +28,7 @@ describe('counting', () => {
     const reply = await meter(client, used).generate(request, { onRetry: () => retried++ })
     expect(reply.parts?.[0]?.text).toBe('hi')
     expect(retried).toBe(1)
-    expect(used).toEqual({ requests: 2, failed: 1, inputTokens: 100, cachedTokens: 40, outputTokens: 15 })
+    expect(used).toEqual({ requests: 2, failed: 1, inputTokens: 100, cachedTokens: 40, outputTokens: 15, thoughtTokens: 5 })
     await expect(meter(mockLlm([new Error('cap')]).client, used).generate(request)).rejects.toThrow('cap')
     expect(used).toMatchObject({ requests: 3, failed: 2 })
   })

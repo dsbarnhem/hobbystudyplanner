@@ -1,5 +1,6 @@
 import type { ScheduleSnapshot, StudentMemory, StudentProfile } from '../../shared/types/planner'
 import { addDays, daysBetween, weekday } from '../../shared/utils/dates'
+import { reshuffleTargets } from '../../shared/utils/reshuffle'
 import { dayInfo, isNoStudyDay, isOverdue, itemsOn, overdueItems } from '../../shared/utils/rules'
 import { dayBudgetMinutes, dayLoadMinutes, resolveSettings, revisionDates } from '../../shared/utils/workload'
 import { noteOf } from '../../shared/utils/notes'
@@ -93,7 +94,7 @@ export function scheduleSummaryText(snapshot: ScheduleSnapshot): string {
   }
 
   const overdue = overdueItems(snapshot)
-  const movable = overdue.filter((i) => i.kind === 'exam_prep').length
+  const movable = reshuffleTargets(snapshot).filter((i) => isOverdue(i, today)).length
   lines.push('', `Overdue items: ${overdue.length} (${movable} exam_prep can be rescheduled; overdue homework/vocab are parked automatically)`)
 
   const insights = examInsights(snapshot)

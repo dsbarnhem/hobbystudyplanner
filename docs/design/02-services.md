@@ -47,7 +47,7 @@ All under `server/api/`. Each is a thin zod-validated wrapper over a service.
 **Agenda and tasks**
 - `GET /api/init?today=`: bootstrap snapshot, tops up vocab, parks overdue.
 - `GET /api/agenda`: days, tasks and exams for a range.
-- `POST /api/tasks`, `PATCH /api/tasks/[id]`, `DELETE /api/tasks/[id]`: add, edit (date, text, done), delete.
+- `POST /api/tasks`, `PATCH /api/tasks/[id]`, `DELETE /api/tasks/[id]`: add, edit (date, text, done), delete. An exam topic marked done before its day moves to today (`resolveItemPatch`); homework, vocab, revision and overdue topics keep their day.
 - `POST /api/tasks/batch`: bulk add (max 50).
 - `PATCH /api/tasks/move`: bulk move to one day (max 100).
 

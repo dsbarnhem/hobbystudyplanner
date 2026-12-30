@@ -1,6 +1,9 @@
 import type { ApiResponse } from '#shared/types/planner'
+import { localIsoDate } from '#shared/utils/dates'
 import type { ReviewReport } from '~~/server/agent/review'
 import type { AiLimits, UsageReport } from '~~/server/agent/usage'
+import type { AgentRow, AgentVersionRow, RunDetail, RunFilter, RunRow, SentPrompt } from '~~/server/utils/admin-runs'
+import type { AdminStudent, AdminStudentDetail } from '~~/server/utils/admin-students'
 import { ApiError } from '~/composables/useApi'
 
 export interface AdminPage<T> {
@@ -39,6 +42,15 @@ export interface AdminReview {
   busy: boolean
 }
 
+/** Per tab: how much needs a look now. */
+export interface AdminAttention {
+  /** Students with something overdue or an exam that will not fit. */
+  students: number
+  /** The last 24 hours. */
+  failedRuns: number
+  errors: number
+}
+
 export interface AdminUsage {
   /** Null while the database has no ai_usage table. */
   report: UsageReport | null
@@ -54,7 +66,7 @@ const ERRORS: Record<string, string> = {
   not_found: 'Not found. It may have been deleted.',
   review_busy: 'A review is already running. Look again in a minute.',
   ai_unavailable: 'The AI did not answer. It may be over its spending limit. Try again later.',
-  over_budget: 'This month is over the AI budget. Raise it on the AI usage page first.',
+  over_budget: 'This month is over the AI budget. Raise it under Agents, Dashboard first.',
   network: 'No connection to the server.'
 }
 
@@ -84,10 +96,17 @@ export function useAdminApi() {
     me: () => call('GET', 'me'),
     login: (pin: string) => call('POST', 'login', { pin }),
     logout: () => call('POST', 'logout', {}),
+    listStudents: () => call<{ students: AdminStudent[] }>('GET', 'students', undefined, { today: localIsoDate() }),
+    getStudent: (id: number) => call<AdminStudentDetail>('GET', `students/${id}`, undefined, { today: localIsoDate() }),
+    getAttention: () => call<AdminAttention>('GET', 'attention', undefined, { today: localIsoDate() }),
+    getSentPrompts: (feature: string) => call<{ prompts: SentPrompt[] }>('GET', `agents/${encodeURIComponent(feature)}/prompts`),
+    getAgents: () => call<{ agents: AgentRow[]; versions: (AgentVersionRow & { feature: string })[] }>('GET', 'agents'),
+    listRuns: (filter: RunFilter, offset: number) => call<AdminPage<RunRow>>('GET', 'runs', undefined, { ...filter, offset }),
+    getRun: (id: number) => call<RunDetail>('GET', `runs/${id}`),
     getPrompt: () => call<AdminPrompt>('GET', 'prompt'),
     savePrompt: (text: string) => call<Pick<AdminPrompt, 'custom'>>('PUT', 'prompt', { text }),
     resetPrompt: () => call<Pick<AdminPrompt, 'custom'>>('DELETE', 'prompt'),
-    listSessions: (offset: number) => call<AdminPage<AdminSessionRow>>('GET', 'sessions', undefined, { offset }),
+    listSessions: (offset: number, profileId?: number) => call<AdminPage<AdminSessionRow>>('GET', 'sessions', undefined, { offset, profileId }),
     getSession: (id: string) => call<AdminSessionDetail>('GET', `sessions/${encodeURIComponent(id)}`),
     getReview: () => call<AdminReview>('GET', 'review'),
     runReview: () => call<{ outcome: 'done' | 'nothing_new' }>('POST', 'review', {}),

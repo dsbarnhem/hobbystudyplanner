@@ -57,7 +57,7 @@ async function loadReviewData(since: string, until: string): Promise<ReviewData>
     sql`SELECT COUNT(DISTINCT session_id)::int AS chats, COUNT(*) FILTER (WHERE user_text <> ${CHECKIN_MARKER})::int AS messages,
           COUNT(*) FILTER (WHERE user_text = ${CHECKIN_MARKER})::int AS checkins
         FROM agent_turns WHERE created_at > ${since}::timestamptz AND created_at <= ${until}::timestamptz`,
-    sql`SELECT user_text, reply, contents FROM agent_turns
+    sql`SELECT session_id, user_text, reply, contents FROM agent_turns
         WHERE created_at > ${since}::timestamptz AND created_at <= ${until}::timestamptz ORDER BY created_at DESC LIMIT ${MAX_TURNS}`,
     sql`SELECT category, severity, summary, student_message, levi_reply FROM agent_issues
         WHERE created_at > ${since}::timestamptz AND created_at <= ${until}::timestamptz ORDER BY severity DESC, id DESC LIMIT ${MAX_ISSUES}`,
@@ -88,7 +88,7 @@ export async function runReview(event: H3Event, { byHand = false } = {}): Promis
     }
     const names = await loadProfileNames()
     // One call, no retries behind the scenes: a failure waits for the next try.
-    const report = await withUsage({ apiKey: geminiApiKey, feature: 'daily_review', maxRetries: 0 }, (client) => writeReview(client, data, (text) => redactText(text, names, 2000)))
+    const report = await withUsage({ apiKey: geminiApiKey, feature: 'daily_review', trigger: byHand ? 'admin' : 'daily', maxRetries: 0 }, (client) => writeReview(client, data, (text) => redactText(text, names, 2000)))
     await save({ day, reviewedTo: until, retryAt: 0, lastError: '', reports: [report, ...(state.reports ?? [])].slice(0, KEEP_REPORTS) })
     return 'done'
   } catch (err) {

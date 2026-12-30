@@ -106,9 +106,16 @@ Escalation order for a new task: empty slot, then move tasks, then `extended` (s
 - **Streak**, **day complete**, **day load** (sum of pending task minutes), **day capacity** (the day's session length from 2.2, minus commitments), **free time**, **today**.
 
 ## 4. Operational tables (not part of the domain model)
-`agent_sessions`, `agent_turns`, `agent_debug_logs`, `app_config`, `app_errors`, `agent_issues`, `ai_usage` (tokens and cost per question or button press). They hold no student schedule data. `agent_issues` and `app_errors` store no names, notes or PINs.
+`agent_sessions`, `agent_turns`, `agent_debug_logs`, `app_config`, `app_errors`, `agent_issues`, `ai_usage`, `ai_steps`, `ai_prompts` (see below). They hold no student schedule data. `agent_issues` and `app_errors` store no names, notes or PINs.
 
-`app_config` keys: `agent_debug` (debug logging on/off), `levi_system_prompt` (the admin's version of Levi's prompt; no row = the default in `server/agent/prompts/system.ts`), `admin_login` (wrong admin PIN tries and lockout), `checkin:<profile id>` (day and subject of the last check-in), `ai_limits` (monthly budget and daily limit per student), `levi_review` (state and last 14 daily reports). The admin area (`/admin`, PIN in env `ADMIN_PIN`) reads these seven tables and edits only the prompt and the AI limits. `app_errors` is on the Errors page, `agent_issues` under the Levi report.
+**The AI log** is made to be analysed later, by a person or another agent, for questions nobody has asked yet:
+- `ai_usage`: one row per run (a question, a button press, a background job). What started it, which chat, instruction version, tokens (thinking apart), cost, time, result, error with the provider's reason, tools, skills and guardrails (`facts`), and what the student did with the proposal (`outcome`: accepted, rejected, replaced; empty = never answered). No text, kept for good.
+- `ai_steps`: every request to the model in that run with its answer, tokens and time. Student names are replaced by `[name]`. Deleted after 90 days or with the profile, not when the student deletes the chat. `same_as_before` = how many messages of the step before come first.
+- `ai_prompts`: the instructions and tools that were sent, once per version.
+
+`agent_issues.detail.runId` points to the run. `npm run agent:export` writes it all to a file, one JSON object per line. The log is written by `withUsage`, so every AI call that goes through it is in the log.
+
+`app_config` keys: `agent_debug` (debug logging on/off), `levi_system_prompt` (the admin's version of Levi's prompt; no row = the default in `server/agent/prompts/system.ts`), `admin_login` (wrong admin PIN tries and lockout), `checkin:<profile id>` (day and subject of the last check-in), `ai_limits` (monthly budget and daily limit per student), `levi_review` (state and last 14 daily reports). The admin area (`/admin`, PIN in env `ADMIN_PIN`) edits only the prompt and the AI limits; its pages are in [07](07-pages.md).
 
 ## 5. The snapshot
 The engine, the rules and the agent all read one pure object, `ScheduleSnapshot`: `{ today, days, exams, topics, tasks, commitments, rules, settings }`. Built by `loadSnapshot(profileId, today)`. Nothing in `shared/` reads the DB or the clock.

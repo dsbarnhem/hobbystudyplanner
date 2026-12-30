@@ -21,6 +21,7 @@ import type { NoteDraft } from '#shared/utils/notes'
 import { pageOf, type OpenTarget } from '#shared/utils/open-target'
 import { initialHome, overdueExamPrep, resolveHome } from '#shared/utils/home'
 import { unfinishedToday } from '#shared/utils/move-day'
+import { spreadOverDays } from '#shared/utils/reshuffle'
 import { MAX_CHANGES as MAX_REQUEST_CHANGES } from '#shared/utils/changes'
 import { clampItemMinutes } from '#shared/utils/workload'
 import { ApiError, useApi, type CopilotReply, type InitData } from './useApi'
@@ -34,6 +35,8 @@ export type PlanSource = 'human' | 'agent'
 export interface ActiveProposal {
   id: string
   source: PlanSource
+  /** The run of Levi that made it. */
+  runId?: number
   /** An answer was given and is being worked out or saved. */
   busy: boolean
   status: ProposeResult['status']
@@ -63,6 +66,7 @@ const openBooks: ((draft: NoteDraft) => Promise<boolean>)[] = []
 export function usePlanner() {
   const api = useApi()
   const resetAll = usePlannerReset()
+  const { rememberTick, untickPatch } = useEarlyDone()
   const router = useRouter()
   const { t, setLocale } = useI18n()
   const { errorText, formatDate } = useUiText()
@@ -414,7 +418,10 @@ export function usePlanner() {
 
   /** Puts a proposal in front of the student and waits for the answer. A newer proposal replaces it (answer: null). */
   function ask(proposal: Omit<ActiveProposal, 'id' | 'busy'>, show: boolean): Promise<ProposalChoice> {
-    resolveProposal?.(null)
+    if (resolveProposal) {
+      leviOutcome('replaced')
+      resolveProposal(null)
+    }
     return new Promise((resolve) => {
       resolveProposal = resolve
       activeProposal.value = { id: `p-${++proposalCount}`, busy: false, ...proposal }
@@ -448,9 +455,16 @@ export function usePlanner() {
     planOpen.value = false
   }
 
+  /** Logs what became of Levi's plan on screen. Nothing to log for the student's own changes. */
+  function leviOutcome(outcome: 'accepted' | 'rejected' | 'replaced', option?: AgendaOption) {
+    const p = activeProposal.value
+    if (p?.source !== 'agent') return
+    api.proposalOutcome({ outcome, intent: 'edit_plan', runId: p.runId, ...(option ? { option: { id: option.id, recommended: option.recommended } } : {}) })
+  }
+
   /** The student says no. */
   function dismissProposal() {
-    if (activeProposal.value?.source === 'agent') api.proposalRejected('edit_plan')
+    leviOutcome('rejected')
     answerProposal(null)
   }
 
@@ -470,11 +484,12 @@ export function usePlanner() {
    */
   async function saveChanges(
     changes: ProposedChange[],
-    { title, confirm = false, source = 'human', params, background = false }: {
+    { title, confirm = false, source = 'human', params, runId, background = false }: {
       title?: string
       confirm?: boolean
       source?: PlanSource
       params?: ProposeParams
+      runId?: number
       /** Nobody asked for it (daily check-in): no page change, only the "See the plan" bar. */
       background?: boolean
     } = {}
@@ -509,7 +524,7 @@ export function usePlanner() {
           if (silent) choice = { option: silent }
           else {
             handBusy.value = false
-            const answer = ask({ source, status: res.status, options: res.status === 'NEEDS_DATES' ? [] : res.options, error, title }, show)
+            const answer = ask({ source, runId, status: res.status, options: res.status === 'NEEDS_DATES' ? [] : res.options, error, title }, show)
             mine = activeProposal.value!.id
             choice = await answer
             if (!choice || stale()) return false
@@ -533,6 +548,7 @@ export function usePlanner() {
           try {
             await api.agendaSchedule({ changes: choice.option.changes, fingerprint: res.fingerprint, ...(params?.direct ? { direct: true } : {}) })
             next = 'saved'
+            if (mine && activeProposal.value?.id === mine) leviOutcome('accepted', choice.option)
           } catch (e) {
             reportClientError('caught', e)
             const code = e instanceof ApiError ? e.code : 'network'
@@ -561,9 +577,9 @@ export function usePlanner() {
   }
 
   /** Levi's changes: the same road as the student's own. */
-  async function proposeFromLevi(reply: Pick<CopilotReply, 'proposedChanges' | 'proposeParams'>, background = false): Promise<void> {
+  async function proposeFromLevi(reply: Pick<CopilotReply, 'proposedChanges' | 'proposeParams' | 'runId'>, background = false): Promise<void> {
     if (!reply.proposedChanges?.length) return
-    const ok = await saveChanges(reply.proposedChanges, { source: 'agent', params: reply.proposeParams, background })
+    const ok = await saveChanges(reply.proposedChanges, { source: 'agent', params: reply.proposeParams, runId: reply.runId, background })
     if (!ok) return
     dispatch({ type: 'plan_saved', what: 'plan' })
     notify(t('ui.assistant.planSaved'))
@@ -581,8 +597,10 @@ export function usePlanner() {
 
   /** Tick / untick. Returns what happened so the widget can celebrate. */
   async function toggleDone(item: StudyItem): Promise<'done' | 'undone' | 'day_completed' | null> {
-    const res = await run(() => api.patchItem(item.id, { status: item.status === 'done' ? 'pending' : 'done' }), item.scheduledDate)
+    const patch = item.status === 'done' ? untickPatch(item, snapshot.value) : { status: 'done' as const }
+    const res = await run(() => api.patchItem(item.id, patch), item.scheduledDate)
     if (!res) return null
+    if (rememberTick(item, res.item)) notify(t('ui.checklist.doneEarly'))
     if (res.item.status === 'done') clearMadeProgress(item.id)
     await reload()
     if (res.dayCompleted) {
@@ -775,21 +793,23 @@ export function usePlanner() {
    */
   function moveThroughEngine(items: StudyItem[], date: IsoDate): Promise<boolean> {
     if (items.length > MAX_REQUEST_CHANGES) return saveDirect(() => api.moveTasks(items.map((i) => i.id), date))
-    return saveChanges(items.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: date, ...(i.status === 'spillover' ? { status: 'pending' as const } : {}) } })), { confirm: true })
+    return saveChanges(items.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: date } })), { confirm: true })
   }
 
-  /** Moves exam prep that still needs a day (overdue, on its exam day, or without room earlier) to `date`. */
-  async function moveOverdueTo(date: IsoDate): Promise<boolean> {
-    const targets = snapshot.value ? overdueExamPrep(snapshot.value) : []
-    if (!targets.length) return true
-    if (!(await moveThroughEngine(targets, date))) return false
+  /** The "catch up" button: spreads exam prep that still needs a day over the days before its exam. What one request cannot hold stays in the banner. */
+  async function catchUp(): Promise<boolean> {
+    const s = snapshot.value
+    const targets = s ? overdueExamPrep(s) : []
+    if (!s || !targets.length) return true
+    const parked = new Set(targets.filter((i) => i.status === 'spillover').map((i) => i.id))
+    const moves = spreadOverDays(targets, s).slice(0, MAX_REQUEST_CHANGES)
+    if (!moves.length) {
+      notify(t('banner.noDayLeft'))
+      return false
+    }
+    if (!(await saveChanges(moves.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: i.scheduledDate, ...(parked.has(i.id) ? { status: 'pending' as const } : {}) } })), { confirm: true }))) return false
     dispatch({ type: 'plan_saved', what: 'plan' })
     return true
-  }
-
-  /** The "catch up" button: puts overdue exam prep on today. */
-  function catchUp(): Promise<boolean> {
-    return moveOverdueTo(today.value)
   }
 
   /** "I didn't finish": today's open homework and exam prep goes to the next study day where the rules allow it. */

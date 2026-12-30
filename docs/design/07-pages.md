@@ -27,6 +27,18 @@ Rules:
 | `/profile` | Profile | `single` | `ProfileCard` |
 | `/pin` | Sign in | none | PIN pad and profile list (page chrome, not a component) |
 
+**Admin** (`/admin`, own PIN, English only, reads only). Every page leads to the details behind it:
+
+| Path | Shows | Leads to |
+|---|---|---|
+| `/admin` **Students** | A card per student: done today, overdue, streak, all upcoming exams and whether they fit | `/admin/students/<id>`: weeks, exams with their tasks, overdue, next 7 days, what Levi remembers, chats |
+| `/admin/agents` **Agents**, Dashboard | Cost against the budget, failed runs, accepted plans, insights (the daily report on Levi), a card per AI job (`app/utils/ai-agents.ts`), cost and limits, logged problems | runs, prompts, the chats behind an insight |
+| `/admin/agents/runs` | Every AI run, filtered by `?agent=`, `?student=`, `?result=` | `/admin/agents/runs/<id>`: request by request, with the whole chat; `/admin/agents/chats/<id>` |
+| `/admin/agents/prompts` | Per agent (`?agent=`): Levi's instructions to edit, how each version did, and what was really sent | the run that used it |
+| `/admin/system` **System** | Technical errors | |
+
+A number on a tab means something needs a look: students with overdue work or an exam that will not fit, and failed runs and errors of the last 24 hours.
+
 On a narrow screen `side_by_side` stacks: the list first, then the detail. The detail can also open as a `modal` so the student does not lose their place.
 
 ### Home (`/`)
@@ -48,7 +60,20 @@ Subject pills pick a subject; `TaskBookCard` shows that subject as a book: one e
 Unchanged: profile list, create profile with a 4-digit PIN, PIN pad. A wrong PIN shakes; too many tries lock the profile for a while. No other page is reachable without the session cookie.
 
 ## 3. Navigation
-Bottom bar on a phone, header links on a wide screen: **Home, Calendar, Exams, Notes, Profile**. The profile avatar opens Profile. Five items fit a phone bar. Today's bar has Home, Exams, Notes and a profile icon, so Calendar is the one addition.
+Bottom bar on a phone or tablet, header links on a wide screen: **Home, Calendar, Exams, Notes, Profile**. The profile avatar opens Profile. Five items fit a phone bar. Today's bar has Home, Exams, Notes and a profile icon, so Calendar is the one addition.
+
+### Screen sizes
+A Windows laptop is the recommended screen; phones and tablets get their own layout, not a smaller laptop.
+
+| | Phone (under 640/768 px) | Tablet (under 1024 px) | Laptop |
+|---|---|---|---|
+| Menu | bottom bar | bottom bar | header |
+| Home | row of days (`DayTiles strip`), tasks, exams; empty groups hidden, remove is behind ✎ | same row, all groups | tasks beside Coming up |
+| Calendar | month of coloured bars, tapped day below, 📅 moves a task | month or week with text, drag or 📅 | same, day beside it, drag |
+| Notebook | the list or the note, never both; toolbar is one line to swipe | list beside note | list beside note |
+| Levi | nearly full width, moves up above the keyboard | window | window |
+
+Small controls grow to 44 px on touch screens only (`pointer-coarse:`).
 
 ## 4. What changes from today
 | Today | Target |

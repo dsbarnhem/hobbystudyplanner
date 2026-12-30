@@ -6,6 +6,7 @@
     "behindExam": "Er zijn nog een paar onderwerpen ({count}) van eerder die een nieuwe plek nodig hebben. Je volgende toets is {examSubject} op {examDate}.",
     "planUpdated": "Planning aangepast. Je ligt weer op schema!",
     "examSaved": "Toetsplanning opgeslagen in je agenda.",
+    "noDayLeft": "Er is geen vrije studiedag meer voor de toets. Pas een vrije dag aan, of kies de onderwerpen die het belangrijkst zijn.",
     "nothingToMove": "Niets om te verplaatsen. Woordjes en herhaling blijven op hun eigen dag.",
     "madeProgress": "Goed begonnen! Elk stukje vooruitgang telt.",
     "restDay": "Rustdag: doe het rustig aan. Je streak blijft veilig.",
@@ -119,6 +120,7 @@
       "week": "Week"
     },
     "specialDay": {
+      "move": "Naar een andere dag",
       "nothingPlanned": "Niets gepland 🎉",
       "thisDay": "Deze dag is…"
     },
@@ -161,6 +163,7 @@
       "addTo": "Toevoegen aan {section}",
       "tick": "Markeer als klaar",
       "untick": "Markeer als niet klaar",
+      "doneEarly": "Lekker, nu al klaar! Verplaatst naar vandaag.",
       "notFinished": "Niet af",
       "didntFinish": "Ik ben niet alles af gekomen",
       "movedTo": "Verplaatst naar {date}.",
@@ -411,7 +414,16 @@
       "confirmRemoveTopic": "\"{topic}\" verwijderen uit deze toets?",
       "moveToExam": "Proefwerk"
     },
+    "speech": {
+      "start": "Inspreken",
+      "stop": "Stop",
+      "language": "Taal die je spreekt",
+      "listening": "Ik luister…",
+      "blocked": "De microfoon staat uit. Zet hem aan in je browserinstellingen en probeer het nog eens.",
+      "failed": "Ik kon je niet horen. Check je internet en microfoon en probeer het nog eens."
+    },
     "book": {
+      "back": "Terug naar de lijst",
       "open": "Boekweergave",
       "done": "Afgerond",
       "dayTasks": "Taken op {date} ({count})",

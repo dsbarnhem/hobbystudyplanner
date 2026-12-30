@@ -21,10 +21,10 @@ const rendered = computed(() => {
     <div class="mb-1 flex items-center justify-between gap-2">
       <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">∑ {{ label || 'Formula' }}</span>
       <div class="flex items-center gap-1">
-        <button class="rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800" type="button" @click="showRaw = !showRaw">
+        <button class="rounded-lg px-2 py-0.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:px-3 pointer-coarse:text-sm font-semibold text-slate-500 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800" type="button" @click="showRaw = !showRaw">
           {{ showRaw ? 'Done' : 'Edit' }}
         </button>
-        <button class="rounded-lg px-2 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/40" type="button" @click="emit('remove')">
+        <button class="rounded-lg px-2 py-0.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:px-3 pointer-coarse:text-sm font-semibold text-rose-600 hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/40" type="button" @click="emit('remove')">
           ✕
         </button>
       </div>

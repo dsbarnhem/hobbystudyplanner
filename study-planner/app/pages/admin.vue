@@ -1,24 +1,36 @@
 <script setup lang="ts">
 import { ApiError } from '~/composables/useApi'
+import type { AdminAttention } from '~/composables/useAdminApi'
 
 // Admin area (English only, for the parent/developer). The child pages only load after the admin login.
 definePageMeta({ layout: false })
 
 const TABS = [
-  { to: '/admin', label: 'Levi prompt' },
-  { to: '/admin/sessions', label: 'Sessions' },
-  { to: '/admin/review', label: 'Levi report' },
-  { to: '/admin/usage', label: 'AI usage' },
-  { to: '/admin/errors', label: 'Errors' }
+  { to: '/admin', label: 'Students', count: 'students', means: 'students need a look' },
+  { to: '/admin/agents', label: 'Agents', count: 'failedRuns', means: 'failed runs in 24 hours' },
+  { to: '/admin/system', label: 'System', count: 'errors', means: 'errors in 24 hours' }
 ] as const
 
-const { loggedIn, errorText, me, login, logout } = useAdminApi()
+const { loggedIn, errorText, me, login, logout, getAttention } = useAdminApi()
 const route = useRoute()
 const pin = ref('')
 const error = ref('')
 const busy = ref(false)
 
-const isActive = (to: string) => (to === '/admin' ? route.path.replace(/\/$/, '') === to : route.path.startsWith(to))
+const isActive = (to: string) => (to === '/admin' ? route.path.replace(/\/$/, '') === to || route.path.startsWith('/admin/students') : route.path.startsWith(to))
+
+/** The numbers on the tabs. Without them the tabs just work. */
+const attention = ref<AdminAttention | null>(null)
+async function count() {
+  if (!loggedIn.value) return
+  try {
+    attention.value = await getAttention()
+  } catch (e) {
+    reportClientError('caught', e)
+    attention.value = null
+  }
+}
+watch([loggedIn, () => route.path], count)
 
 async function submit() {
   if (busy.value || !pin.value.trim()) return
@@ -82,7 +94,10 @@ onMounted(async () => {
         <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2">
           <span class="mr-2 font-extrabold text-indigo-600">Admin</span>
           <nav class="flex flex-wrap gap-1" aria-label="Admin pages">
-            <NuxtLink v-for="tab in TABS" :key="tab.to" :to="tab.to" class="btn" :class="isActive(tab.to) ? 'btn-primary' : 'btn-soft'">{{ tab.label }}</NuxtLink>
+            <NuxtLink v-for="tab in TABS" :key="tab.to" :to="tab.to" class="btn" :class="isActive(tab.to) ? 'btn-primary' : 'btn-soft'">
+              {{ tab.label }}
+              <span v-if="attention?.[tab.count]" class="rounded-full px-2 py-0.5 text-xs font-bold" :class="tab.count === 'students' ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-700'" :title="`${attention[tab.count]} ${tab.means}`">{{ attention[tab.count] }}<span class="sr-only"> {{ tab.means }}</span></span>
+            </NuxtLink>
           </nav>
           <button class="btn btn-soft ml-auto" type="button" @click="leave">Log out</button>
         </div>

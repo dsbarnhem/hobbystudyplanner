@@ -64,7 +64,7 @@ describe('daily review of Levi', () => {
   ]
   const data = (p: Partial<ReviewData> = {}): ReviewData => ({
     since: '2026-12-22', until: '2026-12-23', chats: 1, messages: 2, checkins: 1, issueCounts: [], errorCounts: [], issues: [],
-    turns: [{ user_text: CHECKIN_MARKER, reply: 'Hi', contents: [] }, { user_text: 'Noor wants maths', reply: 'Sure Noor', contents: failed }], ...p
+    turns: [{ session_id: 'chat-a', user_text: CHECKIN_MARKER, reply: 'Hi', contents: [] }, { session_id: 'chat-b', user_text: 'Noor wants maths', reply: 'Sure Noor', contents: failed }], ...p
   })
   const redact = (t: string) => redactText(t, ['Noor'], 2000)
 
@@ -76,19 +76,21 @@ describe('daily review of Levi', () => {
   it('sends no names, puts failures first and stays within its size', () => {
     const prompt = reviewPrompt(data(), redact)
     expect(prompt).not.toContain('Noor')
+    expect(prompt).toContain('[2] student')
+    expect(prompt).not.toContain('chat-b')
     expect(prompt.indexOf('failed tools: propose')).toBeLessThan(prompt.indexOf('(opened the app'))
-    const many = Array.from({ length: 500 }, () => ({ user_text: 'q'.repeat(900), reply: 'a'.repeat(900), contents: [] }))
+    const many = Array.from({ length: 500 }, () => ({ session_id: 'chat-a', user_text: 'q'.repeat(900), reply: 'a'.repeat(900), contents: [] }))
     expect(reviewPrompt(data({ turns: many }), redact).length).toBeLessThanOrEqual(40_100)
     expect(failedTools(data().turns)).toEqual([{ tool: 'propose', count: 1 }])
   })
 
   it('makes one call and cleans up the answer; without a summary it fails, so it is tried again', async () => {
-    const answer = { summary: 'Noor had one problem.', findings: [{ title: 'Plans fail', area: 'planning', times: 'x', example: 'e', suggestion: 's' }, {}], goingWell: ['Friendly', 3] }
+    const answer = { summary: 'Noor had one problem.', findings: [{ title: 'Plans fail', area: 'planning', times: 'x', example: 'e', suggestion: 's', chats: [2, 2, 9, 'x'] }, {}], goingWell: ['Friendly', 3] }
     const { client, requests } = mockLlm([textTurn(JSON.stringify(answer))])
     const r = await writeReview(client, data(), redact)
     expect(requests).toHaveLength(1)
     expect(r.summary).toBe('[name] had one problem.')
-    expect(r.findings).toEqual([{ title: 'Plans fail', area: 'planning', times: 1, example: 'e', suggestion: 's' }])
+    expect(r.findings).toEqual([{ title: 'Plans fail', area: 'planning', times: 1, example: 'e', suggestion: 's', chats: ['chat-b'] }])
     expect(r.goingWell).toEqual(['Friendly'])
     expect(r.stats).toMatchObject({ messages: 2, read: 2 })
     await expect(writeReview(mockLlm([textTurn('{}')]).client, data(), redact)).rejects.toThrow()

@@ -16,7 +16,7 @@ onMounted(async () => {
     <div v-if="status === 'loading' && !snapshot" class="card text-center text-sm text-slate-500">
       {{ t('ui.loading') }}
     </div>
-    <div v-else class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+    <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
       <div class="min-w-0 lg:h-[calc(100dvh-6rem)] lg:min-h-[36rem]">
         <Calendar view="month" fill />
       </div>

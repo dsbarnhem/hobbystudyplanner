@@ -49,6 +49,10 @@ mark.hl-green, .hl-green { @apply rounded bg-green-200 px-0.5 text-inherit dark:
 mark.hl-pink, .hl-pink { @apply rounded bg-pink-200 px-0.5 text-inherit dark:bg-pink-500/40; }
 mark.hl-blue, .hl-blue { @apply rounded bg-sky-200 px-0.5 text-inherit dark:bg-sky-500/40; }
 .btn { @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-2xl px-4 py-2 text-sm font-semibold transition active:scale-95 disabled:opacity-50; }
+/* A finger needs a wider target than a mouse. */
+@media (pointer: coarse) {
+  .btn { min-width: 2.75rem; }
+}
 .btn-primary { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
 .btn-soft { @apply bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600; }
 .btn-danger { @apply bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-900/40 dark:text-rose-200; }
@@ -99,6 +103,12 @@ mark.hl-blue, .hl-blue { @apply rounded bg-sky-200 px-0.5 text-inherit dark:bg-s
   .task-chip-topic { @apply line-clamp-2 whitespace-normal break-words; }
   .fc .fc-col-header-cell-cushion { @apply px-0.5 text-xs; }
 }
+/* Calendar page on a phone: seven columns have no room for text. A month of coloured bars; the tapped day is listed below. */
+.cal-dots .task-chip { height: 0.4rem; padding: 0; border: 0; border-radius: 999px; background: var(--chip); }
+.cal-dots .task-chip.is-exam-chip { @apply h-auto bg-rose-600 text-center text-[11px] leading-4; }
+.cal-dots .fc-daygrid-day { cursor: pointer; }
+.cal-dots .fc-daygrid-event { pointer-events: none; }
+.cal-dots .fc .fc-daygrid-day .fc-daygrid-day-events { min-height: 1.25rem; margin-bottom: 0; }
 .fc .fc-popover { @apply z-20 overflow-hidden rounded-2xl border-slate-200 bg-white shadow-xl dark:border-slate-600 dark:bg-slate-800; }
 /* The "+2 more" popup lists tasks; the day number and badges are already in the calendar. */
 .fc .fc-more-popover-misc { display: none; }

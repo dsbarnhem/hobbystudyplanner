@@ -26,7 +26,7 @@ interface ComponentSpec { name: ComponentName; props: <that component's props> }
 | `ExamProgressCard` | `examId` | Exam, Agenda | open plan, open notes |
 | `ExamManager` | none | Exam, Agenda | add, edit, delete an exam, edit its topics |
 | `AgendaOptions` | `proposalId` | the proposal (agent session or UI memory, not the DB) | choose an option, dismiss, give dates |
-| `TaskBookCard` | `topicId` or `taskId`, optional `scope` (`day` / `exam` / `subject`) | Topic, Agenda | open a note, edit the study note (text, formula blocks via `NoteFormulaBlock`, diagram blocks via `NoteDiagramBlock`, and AI note helper); with `scope` it opens as a book: that day's / exam's / subject's tasks on the left, the note on the right |
+| `TaskBookCard` | `topicId` or `taskId`, optional `scope` (`day` / `exam` / `subject`) | Topic, Agenda | open a note, edit the study note (text, formula blocks via `NoteFormulaBlock`, diagram blocks via `NoteDiagramBlock`, and AI note helper); with `scope` it opens as a book: that day's / exam's / subject's tasks on the left, the note on the right. The day book stays on its day when a topic ticked early moves to today |
 | `RichNoteView` | `topicId` or `taskId` | Topic | none. Renders a topic's notes (structured text/formula/diagram blocks or markdown). |
 | `SpecialDayCard` | `date?` (default: next special day) | Calendar (days, commitments) | set a day's type or remark, add or remove a commitment |
 | `ProfileCard` | none | Student, Calendar (rules) | edit name, subjects, vocab languages and their order, session settings, rules, memories |
@@ -65,7 +65,7 @@ Hand changes that always show the card, even when the plan fits as asked: adding
 | `RichNoteView` | `RichNoteView` |
 | `HandChangeSheet`, day-type and capacity editors | `SpecialDayCard` and the drag in `Calendar` |
 | profile page content, `ItemMetaEditor`, memories | `ProfileCard` (task description edit moves into `DayChecklist` and `Calendar`) |
-| `NextStepCard`, `DailyCheckinCard`, `ValMascot`, `PinPad`, `CornerAssistant` | not agent-selectable; stay as page parts |
+| `NextStepCard`, `DailyCheckinCard`, `ValMascot`, `PinPad`, `CornerAssistant`, `SpeakButton` (speech to text by the browser, no AI call; in the notebook and in Levi's chat) | not agent-selectable; stay as page parts |
 
 ## 4. Rules for every component
 1. Props are a zod schema. No prop carries schedule data.

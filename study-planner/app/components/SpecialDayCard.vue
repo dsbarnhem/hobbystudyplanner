@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { DayType, IsoDate } from '#shared/types/planner'
+import type { DayType, IsoDate, StudyItem } from '#shared/types/planner'
+import { moveWindow } from '#shared/utils/move-day'
 import { effectiveDayType, visibleItemsOn } from '#shared/utils/rules'
 
 // SpecialDayCard (04-components.md): one day, kept simple — what is planned that day,
@@ -9,7 +10,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { snapshot, home, today, toggleDone, openTaskBook, setDayTypeRange } = usePlanner()
+const { snapshot, home, today, toggleDone, openTaskBook, setDayTypeRange, moveItem, notify } = usePlanner()
 const { formatDate } = useUiText()
 
 const activeDate = computed<IsoDate>(() => props.date ?? home.value?.focusDate ?? today.value ?? '')
@@ -25,6 +26,27 @@ const tasks = computed(() =>
 )
 
 const subjectColor = (subject: string) => snapshot.value?.exams.find((e) => e.subject === subject)?.color
+
+// Phone and tablet: a task goes to another day with a button, because dragging in a small calendar does not work with a finger.
+const movingId = ref<number | null>(null)
+const moveDate = ref<IsoDate>('')
+const moveBusy = ref(false)
+const windowOf = (item: StudyItem) => (item.status === 'pending' && snapshot.value ? moveWindow(item, snapshot.value) : null)
+function startMove(item: StudyItem) {
+  movingId.value = movingId.value === item.id ? null : item.id
+  moveDate.value = item.scheduledDate
+}
+async function saveMove(item: StudyItem) {
+  if (!moveDate.value || moveBusy.value) return
+  const date = moveDate.value
+  moveBusy.value = true
+  const ok = await moveItem(item, date)
+  moveBusy.value = false
+  if (!ok) return
+  movingId.value = null
+  if (date !== item.scheduledDate) notify(t('ui.checklist.movedTo', { date: formatDate(date) }))
+}
+watch(activeDate, () => (movingId.value = null))
 
 const saving = ref(false)
 async function setDay(type: 'vacation' | 'rest' | 'normal') {
@@ -48,10 +70,10 @@ async function setDay(type: 'vacation' | 'rest' | 'normal') {
 
     <!-- What is planned this day -->
     <ul v-if="tasks.length" class="space-y-3">
-      <li v-for="item in tasks" :key="item.id" v-bind="uiRefs({ taskId: item.id })" class="flex items-center gap-3">
+      <li v-for="item in tasks" :key="item.id" v-bind="uiRefs({ taskId: item.id })" class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
         <button
           type="button"
-          class="flex size-10 shrink-0 items-center justify-center rounded-full border-2 text-base transition"
+          class="flex size-11 shrink-0 items-center justify-center rounded-full border-2 text-base transition"
           :class="item.status === 'done' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-500'"
           :aria-label="item.status === 'done' ? t('ui.checklist.untick') : t('ui.checklist.tick')"
           @click="toggleDone(item)"
@@ -65,11 +87,28 @@ async function setDay(type: 'vacation' | 'rest' | 'normal') {
           @click="openTaskBook(item.id, 'day')"
         >
           <span class="min-w-0 flex-1">
-            <span class="block font-semibold leading-snug break-words" :class="{ 'line-through opacity-60': item.status === 'done' }">{{ item.topicOrSection }}</span>
+            <span class="block font-semibold leading-snug break-words hyphens-auto" :class="{ 'line-through opacity-60': item.status === 'done' }">{{ item.topicOrSection }}</span>
             <span class="block truncate text-xs text-slate-500 dark:text-slate-400">{{ item.subject }}<template v-if="item.status === 'spillover'">, {{ t('ui.checklist.notFinished').toLowerCase() }}</template></span>
           </span>
-          <span aria-hidden="true">📖</span>
+          <span aria-hidden="true" class="max-sm:hidden">📖</span>
         </button>
+        <button
+          v-if="windowOf(item)"
+          type="button"
+          class="btn btn-soft shrink-0 !px-3 lg:!hidden"
+          :aria-label="t('ui.specialDay.move')"
+          :aria-expanded="movingId === item.id"
+          @click="startMove(item)"
+        >
+          📅
+        </button>
+        <form v-if="movingId === item.id && windowOf(item)" class="flex w-full flex-wrap items-end gap-2 rounded-2xl bg-indigo-50 p-3 lg:hidden" @submit.prevent="saveMove(item)">
+          <label class="min-w-0 flex-1 text-sm font-semibold">
+            {{ t('ui.specialDay.move') }}
+            <input v-model="moveDate" type="date" class="input mt-1" required :min="windowOf(item)!.min" :max="windowOf(item)!.max ?? undefined" />
+          </label>
+          <button class="btn btn-primary" type="submit" :disabled="moveBusy || !moveDate">{{ t('ui.save') }}</button>
+        </form>
       </li>
     </ul>
     <p v-else class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500 dark:bg-slate-900/50 dark:text-slate-400">

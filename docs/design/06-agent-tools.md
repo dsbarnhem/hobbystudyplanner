@@ -103,6 +103,7 @@ Every schedule request goes through this one tool. It calls `EngineService.propo
 | `update_exam` | `exam_id`, `date?`, `title?` | a date change replans |
 | `set_exam_scope` | `exam_id`, `add_topics?[]`, `remove_topics?[]` | |
 | `delete_exam` | `exam_id` | |
+| `catch_up` | `exam_id?`, `item_ids?`, `start_date?`, `end_date?`, `max_per_day?` | missed exam topics; code picks the days (`spreadOverDays`, as the "Catch me up" button), Levi passes the student's wishes |
 | `set_day` | `date`, `type?`, `session?`, `remark?` | `rest`, vacation, holiday... Moves what no longer fits. |
 | `add_commitment` / `remove_commitment` | name, minutes, weekday or date / id | |
 | `set_rule` / `remove_rule` | `action`, `condition` (expression), `remark` / id | Levi writes the expression, code validates it |
@@ -170,9 +171,9 @@ The result says the app saves it right after the reply. Levi says "Saving that n
 | Formula, diagram, write and tidy-up buttons | `server/agent/notes/writer.ts` | 1 per click |
 | A revision task opens and a topic note changed | `writeRevisionSummary`, with the rules of the skill `revision-summary`. Stored apart from the student's text (`summary` in the note) | 1, or 0 when nothing changed |
 | First visit of a student on a day | `checkinReason` (code) decides if there is something to say; the same signal at most every 3 days | 0, or one short Levi turn |
-| First request on a day (`server/middleware/review.ts`) | `server/agent/review.ts` writes the report on `/admin/review` | 1, or 0 when nobody chatted |
+| First request on a day (`server/middleware/review.ts`) | `server/agent/review.ts` writes the insights on `/admin/agents` | 1, or 0 when nobody chatted |
 
-Every call goes through `withUsage` (`server/utils/ai-usage.ts`), which saves tokens and cost in `ai_usage`. `checkAiLimits` stops a student at the daily number or 8 per minute, and the check-in and daily review at the monthly budget. The admin sets the limits on `/admin/usage`. Safety replies always work.
+Every call goes through `withUsage` (`server/utils/ai-usage.ts`), which saves tokens, cost and every request in the AI log ([01](01-data-model.md)). `checkAiLimits` stops a student at the daily number or 8 per minute, and the check-in and daily review at the monthly budget. The admin sets the limits on `/admin/agents`. Safety replies always work.
 
 ## 9. What Levi gets in context each turn (not a tool)
 Today's date, the student's name and locale, subjects, the memories, the open card (if any, with its options), the screen currently shown. (The Skills list is in the system prompt.) Not the PIN, not other students, not notes.

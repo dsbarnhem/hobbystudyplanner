@@ -66,9 +66,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <div class="min-h-screen">
     <header @click="onMenu" class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
       <div class="mx-auto flex max-w-[92rem] items-center gap-3 px-4 py-2">
-        <NuxtLink to="/" class="text-lg font-extrabold tracking-tight text-indigo-600 dark:text-indigo-300">{{ profile && route.path === '/' ? t('ui.hi', { name: profile.name }) : t('ui.appName') }}</NuxtLink>
-        <div class="ml-auto flex items-center gap-2">
-          <nav class="hidden items-center gap-1 sm:flex" aria-label="Views">
+        <NuxtLink to="/" class="inline-flex min-h-11 min-w-0 items-center text-lg font-extrabold tracking-tight text-indigo-600 dark:text-indigo-300"><span class="truncate">{{ profile && route.path === '/' ? t('ui.hi', { name: profile.name }) : t('ui.appName') }}</span></NuxtLink>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <nav class="hidden items-center gap-1 lg:flex" aria-label="Views">
             <NuxtLink
               v-for="item in NAV_ITEMS.slice(0, 4)"
               :key="item.to"
@@ -80,14 +80,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </NuxtLink>
           </nav>
           <span
-            class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800 sm:text-sm dark:bg-amber-900/40 dark:text-amber-200"
+            class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800 sm:text-sm dark:bg-amber-900/40 dark:text-amber-200"
             :title="t('ui.streak')"
           >
             🔥 {{ t('ui.streakBadge', { count: streak }) }}
           </span>
           <NuxtLink
             to="/profile"
-            class="btn btn-soft hidden !min-h-11 !px-3.5 sm:inline-flex"
+            class="btn btn-soft !min-h-11 !px-3.5 max-lg:!hidden"
             :class="route.path === '/profile' ? '!bg-indigo-100 !text-indigo-800 dark:!bg-indigo-900/50 dark:!text-indigo-200' : ''"
             :aria-label="t('ui.profile.title')"
           >
@@ -109,7 +109,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
     <!-- Wide, but ends before the Levi button in the bottom-right corner. -->
     <div :style="planShown && chatSpace ? { paddingRight: `${chatSpace}px` } : undefined">
-      <main class="mx-auto max-w-[92rem] px-4 py-4 pb-36 sm:pb-28">
+      <main class="mx-auto max-w-[92rem] px-4 py-4 pb-36 lg:pb-28">
         <!-- Kept while it waits, so Levi does not have to explain the options again. -->
         <PlanScreen v-if="activeProposal" v-show="planShown" />
         <div v-show="!planShown">
@@ -119,9 +119,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </main>
     </div>
 
-    <!-- Bottom navigation bar (phone-first) -->
+    <!-- Bottom navigation bar: phones and tablets, where the thumbs are. A laptop has the links in the header. -->
     <nav
-      class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden dark:border-slate-700 dark:bg-slate-900/95"
+      class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-slate-700 dark:bg-slate-900/95"
       aria-label="Mobile navigation"
       @click="onMenu"
     >
@@ -145,7 +145,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <Transition name="levi-pop">
       <div
         v-if="engineThinking"
-        class="fixed bottom-24 z-40 flex max-w-[min(22rem,92vw)] items-end gap-2 sm:bottom-6"
+        class="fixed bottom-24 z-40 flex max-w-[min(22rem,92vw)] items-end gap-2 lg:bottom-6"
         :class="assistantOpen ? 'left-3 sm:left-6' : 'right-3 sm:right-6'"
         role="status"
         aria-live="polite"
@@ -173,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     >
       <div
         class="relative w-full overflow-y-auto rounded-3xl bg-white p-4 pt-14 shadow-2xl sm:p-6 sm:pt-14 dark:bg-slate-900"
-        :class="wideModal ? 'max-h-[96vh] min-h-[85vh] max-w-7xl' : 'max-h-[90vh] max-w-2xl'"
+        :class="wideModal ? 'max-h-[96dvh] min-h-[85dvh] max-w-7xl' : 'max-h-[90dvh] max-w-2xl'"
         role="dialog"
         aria-modal="true"
       >

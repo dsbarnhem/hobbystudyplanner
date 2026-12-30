@@ -98,7 +98,7 @@ After tasks are placed, the engine searches for a complete schedule where nothin
 
 ### 5.3 Result
 
-At most 3 options (2 to 3 when there are that many different ones; fewer when the rest would be identical or worse), one marked recommended by the engine: the lowest-cost `balanced` result that uses neither `extended` nor `max`, otherwise the cheapest. When Levi calls `propose`, it receives all options and says which it recommends to the student, so the agent decides the recommendation in conversation. The UI card shows the engine's pick. Each option lists the requested changes first, then the knock-on moves, and reports its cost: affected days, extra minutes, tasks moved, whether it uses `extended` or `max`.
+At most 3 options (2 to 3 when there are that many different ones; fewer when the rest would be identical or worse), one marked recommended by the engine: the lowest-cost `balanced` result that uses neither `extended` nor `max`, otherwise the cheapest. Every option is measured the same way: one that puts more on a day than it can hold says so (`day_too_full`) and ranks below all options that fit. When Levi calls `propose`, it receives all options and says which it recommends to the student, so the agent decides the recommendation in conversation. The UI card shows the engine's pick. Each option lists the requested changes first, then the knock-on moves, and reports its cost: affected days, extra minutes, tasks moved, whether it uses `extended` or `max`.
 
 ```ts
 interface ProposeResult {
@@ -121,7 +121,7 @@ interface Option {
 `defaultTasks` runs on login and after any change to days, exams, languages or settings. It only adds what is missing and never writes into the past.
 
 - **Homework:** never generated. Only the student adds it (80 minutes by default). Its window is that evening to the day before the next school day: Friday's homework can be done Friday, Saturday or Sunday and not on Monday. Overdue homework becomes `spillover`. The "Homework today?" card reminds the student on school days with no homework.
-- **Vocab:** one per generated day, 10 minutes. `language` is the next in the rotation of `student.vocab_languages` (EN; EN, NL; EN, NL, FR ...). A language stops after its exam date. A language without an exam continues to the horizon. Overdue vocab becomes `spillover`. This is the only vocab the app plans: an exam's plan holds only the topics the student listed (a topic about vocabulary is a normal topic) plus its revision.
+- **Vocab:** one per generated day, 10 minutes. `language` is the next in the rotation of `student.vocab_languages` (EN; EN, NL; EN, NL, FR ...). A language stops after its exam date. A language without an exam continues to the horizon. Overdue vocab becomes `spillover`. This is the only vocab the app plans: an exam's plan holds only the topics the student listed (a topic about vocabulary is a normal topic) plus its revision. The planner marks that revision itself: a topic called "Review chapter 3" is a normal topic.
 - **Horizon:** until the last exam date, at least 14 days ahead.
 
 If vocab or student-added homework no longer fits a day, the engine may move it inside its window like any other movable task.

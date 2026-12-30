@@ -42,9 +42,9 @@ export const PREVIOUS_MAX = 500
 
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Replaces profile names (full name and each word >= 2 chars) and self-introductions with [name], then scrubs secrets. */
-export function redactText(input: unknown, names: string[] = [], max = TEXT_MAX): string {
-  let s = typeof input === 'string' ? input : ''
+/** Replaces profile names (full name and each word >= 2 chars) and self-introductions with [name]. The rest stays as it is. */
+export function redactNames(input: string, names: string[]): string {
+  let s = input
   const words = new Set<string>()
   for (const n of names) {
     const full = (n ?? '').trim()
@@ -54,9 +54,12 @@ export function redactText(input: unknown, names: string[] = [], max = TEXT_MAX)
   for (const w of [...words].sort((a, b) => b.length - a.length)) {
     s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`, 'giu'), '[name]')
   }
-  s = s
-    .replace(/\b(my name is|ik heet|mijn naam is)\s+[\p{L}'-]+/giu, '$1 [name]')
-  return scrubMessage(s, max)
+  return s.replace(/\b(my name is|ik heet|mijn naam is)\s+[\p{L}'-]+/giu, '$1 [name]')
+}
+
+/** Names out, then secrets scrubbed and cut to length. */
+export function redactText(input: unknown, names: string[] = [], max = TEXT_MAX): string {
+  return scrubMessage(redactNames(typeof input === 'string' ? input : '', names), max)
 }
 const RETENTION_DAYS = 90
 const PRUNE_PROBABILITY = 0.01

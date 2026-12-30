@@ -6,6 +6,7 @@
     "behindExam": "A few topics ({count}) from earlier still need a new spot. Your next exam is {examSubject} on {examDate}.",
     "planUpdated": "Plan updated. You are back on track!",
     "examSaved": "Exam plan saved to your calendar.",
+    "noDayLeft": "There is no free study day left before the exam. Change a day off, or pick the topics that matter most.",
     "nothingToMove": "Nothing to move. Vocab and review stay on their own day.",
     "madeProgress": "Nice start! Every bit of progress counts.",
     "restDay": "Rest day: take it easy. Your streak is safe.",
@@ -119,6 +120,7 @@
       "week": "Week"
     },
     "specialDay": {
+      "move": "Move to another day",
       "nothingPlanned": "Nothing planned 🎉",
       "thisDay": "This day is…"
     },
@@ -161,6 +163,7 @@
       "addTo": "Add to {section}",
       "tick": "Mark as done",
       "untick": "Mark as not done",
+      "doneEarly": "Nice, done early! Moved to today.",
       "notFinished": "Not finished",
       "didntFinish": "I didn't finish everything",
       "movedTo": "Moved to {date}.",
@@ -411,7 +414,16 @@
       "confirmRemoveTopic": "Remove \"{topic}\" from this exam?",
       "moveToExam": "Exam"
     },
+    "speech": {
+      "start": "Speak",
+      "stop": "Stop",
+      "language": "Language you speak",
+      "listening": "Listening…",
+      "blocked": "The microphone is blocked. Allow it in your browser settings and try again.",
+      "failed": "I could not hear you. Check your internet and microphone, and try again."
+    },
     "book": {
+      "back": "Back to the list",
       "open": "Book view",
       "done": "Completed",
       "dayTasks": "Tasks on {date} ({count})",

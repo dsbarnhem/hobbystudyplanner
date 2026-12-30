@@ -69,8 +69,21 @@ export class LlmError extends Error {
   }
 }
 
+/** The provider's own words. The SDK leaves them in `body` and gives "API error occurred" as the message. */
+function providerReason(err: unknown): string | undefined {
+  const body = (err as { body?: unknown } | null)?.body
+  if (typeof body !== 'string' || !body) return undefined
+  try {
+    const parsed = JSON.parse(body) as unknown
+    const reason = (Array.isArray(parsed) ? parsed[0] : parsed)?.error?.message
+    return typeof reason === 'string' ? reason : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function errMessage(err: unknown): string {
-  return (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ').slice(0, 300)
+  return (providerReason(err) ?? (err instanceof Error ? err.message : String(err))).replace(/\s+/g, ' ').slice(0, 300)
 }
 
 function errStatus(err: unknown): number | undefined {

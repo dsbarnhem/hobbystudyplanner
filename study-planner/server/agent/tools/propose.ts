@@ -10,8 +10,9 @@ import { summarizeChange, summarizeMoveForRoom } from '../../../shared/utils/cha
 import { constraintsSchema } from '../../../shared/utils/changes-schema'
 import { dayImpact, impactAdvice, lighterDays, touchedDates, type DayImpact } from '../../../shared/utils/day-impact'
 import { addDays } from '../../../shared/utils/dates'
-import { defaultNewItemMinutes } from '../../../shared/utils/exam-plan'
 import { examById } from '../../../shared/utils/rules'
+import { overdueExamPrep } from '../../../shared/utils/home'
+import { spreadOverDays } from '../../../shared/utils/reshuffle'
 import { findFirstFreeDate } from '../../../shared/utils/slots'
 import { defineTool, fail, isoDateArg } from './define'
 
@@ -86,13 +87,15 @@ function proposeSubjectList({ add, remove, replace_all }: { add?: string[]; remo
 
 // ---------- propose: edit / delete / rename / reschedule / notes / day settings ----------
 
-const CHANGE_OPS = ['add_item', 'update_item', 'delete_item', 'add_exam', 'update_exam', 'set_exam_scope', 'delete_exam', 'set_day', 'rename_subject', 'add_exam_topics', 'add_commitment', 'delete_commitment', 'set_constraints', 'set_rule', 'remove_rule', 'update_subjects'] as const
+const CHANGE_OPS = ['add_item', 'update_item', 'delete_item', 'add_exam', 'update_exam', 'set_exam_scope', 'delete_exam', 'set_day', 'rename_subject', 'add_exam_topics', 'catch_up', 'add_commitment', 'delete_commitment', 'set_constraints', 'set_rule', 'remove_rule', 'update_subjects'] as const
 
 // One flat object per op (instead of a discriminated union): simpler, more robust function declarations for Gemini.
 const opSchema = z.object({
   op: z.enum(CHANGE_OPS),
   item_id: z.number().int().optional().describe('update_item / delete_item: id of the item (from get_agenda or get_exams)'),
-  exam_id: z.number().int().optional().describe('add_item (exam_prep), update_item (link to this exam), update_exam, delete_exam, add_exam_topics: exam id (from get_exams)'),
+  exam_id: z.number().int().optional().describe('add_item (exam_prep), update_item (link to this exam), update_exam, delete_exam, add_exam_topics: exam id (from get_exams). catch_up: only this exam'),
+  item_ids: z.array(z.number().int()).min(1).max(100).optional().describe('catch_up: only these missed topics (default: all)'),
+  max_per_day: z.number().int().min(1).max(10).optional().describe('catch_up: at most this many missed topics on one day'),
   clear_exam: z.boolean().optional().describe('update_item: true to unlink the item from its exam (only for homework / vocab)'),
   date: isoDateArg.optional().describe('add_item: the day. update_item: the NEW day (homework moves only inside its window)'),
   topic: z.string().min(1).max(120).optional().describe('add_item: topic. update_item: the new topic text'),
@@ -105,8 +108,8 @@ const opSchema = z.object({
   exam_date: isoDateArg.optional().describe('add_exam (after today) / update_exam: exam date'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe('update_exam: color like #3b82f6'),
   topics: z.array(z.string().min(1).max(120)).max(MAX_TOPICS).optional().describe('add_exam / add_exam_topics: ordered study topics (about 40 min each); code assigns the dates and adds the revision day'),
-  start_date: isoDateArg.optional().describe('set_day: first day'),
-  end_date: isoDateArg.optional().describe('set_day: last day (default: start_date)'),
+  start_date: isoDateArg.optional().describe('set_day: first day. catch_up: first day that may be used (default: today)'),
+  end_date: isoDateArg.optional().describe('set_day: last day (default: start_date). catch_up: last day that may be used (default: the day before each exam)'),
   day_type: z.enum(['school', 'weekend', 'vacation', 'rest']).optional().describe('set_day: new day type (rest = no studying)'),
   session: z.enum(['normal', 'extended', 'max']).optional().describe('set_day: study session length'),
   from: z.string().min(1).max(60).optional().describe('rename_subject: current subject name'),
@@ -142,7 +145,7 @@ function toProposeParams(p: z.infer<typeof paramsSchema> | undefined, direct?: b
   }
 }
 
-/** The params as temporary rules, for the dates this tool picks itself (add_exam_topics). */
+/** The params as temporary rules, for the dates this tool picks itself (add_exam_topics, catch_up). */
 function withParamRules(snapshot: ScheduleSnapshot, p: ProposeParams): ScheduleSnapshot {
   const conditions = [
     ...(p.excludeDates ?? []).map((d) => `day.date == "${d}"`),
@@ -247,8 +250,7 @@ function toChangeBody(o: Op, snapshot: ScheduleSnapshot): ChangeBody {
       }
       const date = need(o.date, 'date')
       const topic = text(need(o.topic, 'topic'))
-      const estMinutes = kind === 'revision' ? defaultNewItemMinutes(topic, date, snapshot) : undefined
-      return { op: 'add_item', item: { date, subject: text(subject), kind, ...(o.language ? { language: text(o.language) } : {}), topicOrSection: topic, examId, ...(o.notes ? { notes: o.notes } : {}), ...(estMinutes != null ? { estMinutes } : {}) } }
+      return { op: 'add_item', item: { date, subject: text(subject), kind, ...(o.language ? { language: text(o.language) } : {}), topicOrSection: topic, examId, ...(o.notes ? { notes: o.notes } : {}) } }
     }
     case 'update_item': {
       const patch: Extract<ProposedChange, { op: 'update_item' }>['patch'] = {}
@@ -309,7 +311,8 @@ function toChangeBody(o: Op, snapshot: ScheduleSnapshot): ChangeBody {
       return { op: 'remove_rule', ruleId }
     }
     case 'add_exam_topics':
-      throw new OpError('validation', 'add_exam_topics must be expanded before conversion')
+    case 'catch_up':
+      throw new OpError('validation', `${o.op} must be expanded before conversion`)
     case 'update_subjects':
       throw new OpError('validation', 'update_subjects is not a plan change')
   }
@@ -319,7 +322,7 @@ export const proposeChanges = defineTool({
   name: 'propose',
   kind: 'propose',
   description:
-    `Propose any schedule change (add/edit/delete tasks, add/edit/delete exams (add_exam takes the ordered topics, code assigns the dates and the revision day), add exam topics, set day type/session/rest/vacation, add/remove commitments, set/remove planning rules, update settings, rename or update subjects). Up to ${MAX_CHANGES} ops. Send only what the student asked for: the engine computes all knock-on moves and session escalations and attaches the options card automatically. Pass direct: true only when the student insisted on placing something despite a soft rule ("put it on Saturday anyway"). Nothing is saved until the student confirms.`,
+    `Propose any schedule change (add/edit/delete tasks, add/edit/delete exams (add_exam takes the ordered topics, code assigns the dates and the revision day), add exam topics, catch up on missed exam topics (catch_up: code picks the days, you pass the student's wishes), set day type/session/rest/vacation, add/remove commitments, set/remove planning rules, update settings, rename or update subjects). Up to ${MAX_CHANGES} ops. Send only what the student asked for: the engine computes all knock-on moves and session escalations and attaches the options card automatically. Pass direct: true only when the student insisted on placing something despite a soft rule ("put it on Saturday anyway"). Nothing is saved until the student confirms.`,
   schema: z.object({
     changes: z.array(opSchema).min(1).max(MAX_CHANGES).describe('Ops in the order they should apply'),
     params: paramsSchema.optional().describe('One-request limits ("not Saturday"). Never saved; a lasting wish is set_rule.'),
@@ -345,6 +348,7 @@ export const proposeChanges = defineTool({
     const proposed: ProposedChange[] = []
     const unplaced: Array<{ exam_id: number; topic: string }> = []
     const skipped: Array<{ exam_id: number; topic: string }> = []
+    let leftForLater = 0
     let working = snapshot
     let subjects: string[] | undefined = profile.subjects
 
@@ -393,6 +397,23 @@ export const proposeChanges = defineTool({
           }
           continue
         }
+        if (o.op === 'catch_up') {
+          const missed = overdueExamPrep(working)
+          const unknown = o.item_ids?.filter((id) => !missed.some((i) => i.id === id)) ?? []
+          if (unknown.length) return reject(idx, 'not_found', `Not missed exam topics that can still be planned: ${unknown.join(', ')}. Leave item_ids out for all of them, or use update_item for another task.`, { failed_op: o.op })
+          const targets = missed.filter((i) => (o.exam_id === undefined || i.examId === o.exam_id) && (!o.item_ids || o.item_ids.includes(i.id)))
+          if (!targets.length) return reject(idx, 'nothing_to_catch_up', 'There are no missed topics for an exam that is still to come. Tell the student there is nothing to catch up on here.', { failed_op: o.op })
+          const planned = spreadOverDays(targets, withParamRules(working, params), { from: o.start_date, until: o.end_date, maxPerDay: o.max_per_day })
+          unplaced.push(...targets.filter((t) => !planned.some((i) => i.id === t.id)).map((t) => ({ exam_id: t.examId!, topic: t.topicOrSection })))
+          const now = planned.slice(0, MAX_CHANGES - proposed.length)
+          leftForLater += planned.length - now.length
+          const parked = new Set(targets.filter((t) => t.status === 'spillover').map((t) => t.id))
+          for (const i of now) {
+            const err = push({ op: 'update_item', itemId: i.id, patch: { scheduledDate: i.scheduledDate, ...(parked.has(i.id) ? { status: 'pending' as const } : {}) } }, idx)
+            if (err) return err
+          }
+          continue
+        }
         const err = push(toChangeBody(o, working), idx)
         if (err) return err
       } catch (e) {
@@ -405,7 +426,7 @@ export const proposeChanges = defineTool({
       return fail('nothing_placeable', 'No change could be proposed.', {
         unplaced_topics: unplaced,
         already_in_scope: skipped,
-        note: 'There is no allowed day before the exam for these topics (or they already exist). Tell the student honestly.'
+        note: 'There is no allowed day before the exam for these topics within the limits you gave (or they already exist). Tell the student honestly, and offer to drop a limit if you passed one.'
       })
     }
 
@@ -482,7 +503,8 @@ export const proposeChanges = defineTool({
         impact: impact.map(impactForModel),
         agenda_check: agendaCheck,
         options,
-        ...(unplaced.length ? { unplaced_topics: unplaced, unplaced_note: 'No allowed day before the exam for these topics. Tell the student.' } : {}),
+        ...(unplaced.length ? { unplaced_topics: unplaced, unplaced_note: 'No allowed day before the exam for these topics within the limits you gave. Tell the student.' } : {}),
+        ...(leftForLater ? { left_for_later: leftForLater, left_note: 'More missed topics than one card can hold: these come after this card is saved.' } : {}),
         ...(skipped.length ? { already_in_scope: skipped } : {}),
         note: 'Opens on the page as the new plan to review. NOT applied until they press the button there or tell you to go ahead.'
       },

@@ -43,8 +43,11 @@ async function runCatchUp() {
       </div>
     </Transition>
 
+    <!-- Phone and tablet: pick a day right above its tasks -->
+    <DayTiles strip class="lg:hidden" />
+
     <!-- Today's checklist (65%) beside what's coming up (35%) -->
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
       <DayChecklist :date="home.focusDate" />
       <UpcomingCard />
     </div>

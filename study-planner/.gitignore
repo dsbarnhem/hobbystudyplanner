@@ -26,3 +26,6 @@ logs
 
 # Harness default folder for agent files
 agent-workspace
+
+# Export of the AI runs (npm run agent:export)
+*.jsonl

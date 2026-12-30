@@ -24,6 +24,51 @@ const card: OpenProposal = {
   ]
 }
 
+describe('catch_up', () => {
+  const missed = (examId: number, n: number) => Array.from({ length: n }, () => item({ kind: 'exam_prep', examId, scheduledDate: '2026-12-10' }))
+  const world = () => (resetIds(), snap({ exams: [exam({ examDate: '2026-12-22' }), exam({ id: 2, subject: 'Biology', examDate: '2026-12-24' }), exam({ id: 3, subject: 'History', examDate: '2026-12-11' })], items: [...missed(1, 4), ...missed(2, 2), ...missed(3, 1)] }))
+  const catchUp = (o: object = {}, params?: object, snapshot = world()) => {
+    const r = run('propose', { changes: [{ op: 'catch_up', ...o }], ...(params ? { params } : {}) }, { snapshot })
+    const moves = (r.proposal?.proposedChanges ?? []).map((c) => (c.op === 'update_item' ? { id: c.itemId, date: c.patch.scheduledDate! } : { id: 0, date: '' }))
+    return { r, moves, dates: moves.map((m) => m.date) }
+  }
+
+  it('needs no dates: code spreads every missed topic of the exams still to come', () => {
+    const { r, moves, dates } = catchUp()
+    expect(r.ok).toBe(true)
+    expect(moves.map((m) => m.id).sort()).toEqual([1, 2, 3, 4, 5, 6])
+    expect(Math.max(...dates.map((d) => dates.filter((x) => x === d).length))).toBeLessThanOrEqual(2)
+  })
+
+  it('takes only the exam or the topics the student means', () => {
+    expect(catchUp({ exam_id: 2 }).moves.map((m) => m.id)).toEqual([5, 6])
+    expect(catchUp({ item_ids: [2, 5] }).moves.map((m) => m.id)).toEqual([2, 5])
+  })
+
+  it('follows the wishes: first and last day, topics per day, days to skip', () => {
+    const { dates } = catchUp({ exam_id: 1, start_date: '2026-12-16', end_date: '2026-12-20', max_per_day: 1 }, { exclude_weekdays: ['sat'] })
+    expect([...dates].sort()).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-20'])
+  })
+
+  it('says what does not fit in the wishes instead of ignoring them', () => {
+    const { r, moves } = catchUp({ exam_id: 1, end_date: '2026-12-15', max_per_day: 1 })
+    expect(moves).toHaveLength(2)
+    expect((r.result as any).unplaced_topics).toHaveLength(2)
+    expect(catchUp({}, { max_minutes_per_day: 10 }).r.result).toMatchObject({ ok: false, error: 'nothing_placeable' })
+  })
+
+  it('explains when there is nothing to catch up on, or the topic is not a missed one', () => {
+    expect(catchUp({ exam_id: 3 }).r.result).toMatchObject({ error: 'nothing_to_catch_up' })
+    expect(catchUp({ item_ids: [7] }).r.result).toMatchObject({ error: 'not_found', message: expect.stringContaining('7') })
+  })
+
+  it('fits one card: more than 20 topics are left for the next one', () => {
+    const { r, moves } = catchUp({}, undefined, snap({ exams: [exam({ examDate: '2027-01-20' })], items: missed(1, 23) }))
+    expect(moves).toHaveLength(20)
+    expect(r.result).toMatchObject({ left_for_later: 3 })
+  })
+})
+
 describe('set_rule and remove_rule', () => {
   it('proposes the rule and reports what the engine will move for it', () => {
     const snapshot = snap({ exams: [exam()], items: [item({ kind: 'exam_prep', examId: 1, scheduledDate: '2026-12-18' })] })

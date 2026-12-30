@@ -25,9 +25,9 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | Move a task to another day | **✎** → date → **Save**, or drag it in the calendar | ✅ |
 | Deal with homework I can't finish | Mark it done or remove it. Homework mostly moves only from Friday into the weekend | ✅ the app says so |
 | Say I didn't finish | **I didn't finish everything** → check the plan (calendar shows where tasks go) → **Yes, do this**. For homework that can't move, it says to mark it done or remove it | ✅ |
-| Catch up on old exam topics | **Catch me up** in the top banner → check the plan → **Yes, do this** | ✅ the plan shows if today gets too full |
-| Delete a task | **✕** → OK | ✅ |
-| See another day | Click that day's tile in **Coming up** | ✅ |
+| Catch up on old exam topics | **Catch me up** in the top banner → check the plan (topics are spread over the days before the exam) → **Yes, do this**. Topics of an exam that is over are left alone | ✅ |
+| Delete a task | **✕** → OK (phone: **✎** → **Remove**) | ✅ |
+| See another day | Click that day's tile in **Coming up** (phone and tablet: the row of days at the top) | ✅ |
 
 ## Calendar
 
@@ -37,10 +37,10 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | Take days off studying | Same, then **😴 No studying** | ✅ |
 | Undo that | Same, then **🏫 Back to normal** | ✅ |
 | Change one day | Click the day → **🏖 Vacation** or **😴 No studying** on the right (or **🏫 Back to normal**) | ✅ |
-| See one week | **Week** at the top (back with **Month**) | ✅ |
+| See one week | **Week** at the top (back with **Month**). Not on a phone: there it is a month of coloured bars, tap a day for its tasks | ✅ |
 | See my homework | Click the day: homework is in the list on the right, not in the calendar | ✅ |
 | See which language I practise | The small badge next to the day number (EN, NL, FR, SP, CH). ✓ = done | ✅ |
-| Move a task | Drag it to another day. Vocab badges don't drag | ✅ |
+| Move a task | Drag it to another day. Vocab badges don't drag. Phone and tablet: tap the day → **📅** next to the task → date → **Save** | ✅ |
 | See a day's tasks | Click the day → its tasks show on the right; click one to open its book | ✅ |
 
 ## Exams
@@ -49,7 +49,7 @@ The ratings are a judgement from the screens and code, not a test with kids.
 |---|---|---|
 | Add an exam | **+ Add exam** → subject, date, one topic per line → **Plan exam** → check the plan → **Yes, do this** | ✅ |
 | See my progress | Click the exam's pill | ✅ |
-| Tick off a topic | Click the exam's pill → click the circle next to the topic | ✅ |
+| Tick off a topic | Click the exam's pill → click the circle next to the topic. Done before its day? It moves to today; click again to put it back | ✅ |
 | Add one topic | Click the exam's pill → **+ Add topic** → type it (date optional: empty = the planner picks the day) → **Add to plan** → check the plan → **Yes, do this** | ✅ |
 | Write notes for a topic | Click the exam's pill → click the topic → write on the page → **💾 Save** | ✅ |
 | Move a topic to another day | Click the topic → **✎** → date → **Save** | ✅ |
@@ -62,16 +62,18 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | I want to… | Do this | Kid check |
 |---|---|---|
 | Write a note on a task | Click the task → its book opens → write on the page → **💾 Save** | ✅ |
+| Speak instead of type | **🎤 Speak** above the note → talk → **⏹ Stop** → **💾 Save**. Pick the language next to it (a French note starts in French). Not in Firefox | ✅ |
 | Add a formula or drawing | While editing: **∑ Formula** or **◇ Diagram** → describe it → **Write/Draw with AI** | ✅ |
 | Let the AI write or tidy up | Above the note: **✨ AI notes** → **Write** or **Tidy up what I wrote** (**↶** undoes it) | ✅ |
 | Get a summary for a test | Open the revision task: the summary of all your notes appears by itself | ✅ |
-| Find a note | **Notes** → pick the subject's pill → click the topic (📝 = has a note) | ✅ |
+| Find a note | **Notes** → pick the subject's pill → click the topic (📝 = has a note). Phone: **Back to the list** returns to the topics | ✅ |
 
 ## Levi (the round face, bottom right)
 
 | I want to… | Do this | Kid check |
 |---|---|---|
 | Ask or change anything | Click Levi → type, e.g. "Move maths to Friday" | ✅ |
+| Talk to Levi | **🎤 Speak** above the text box → talk → **⏹ Stop** → check the words → send | ✅ |
 | Accept a new plan (yours or Levi's) | It opens on the page: pick an option → **Yes, do this**. Not now? **Look at it later** | ✅ |
 | Start over | **New chat** → **Yes, start fresh** | ✅ |
 | Read an old chat | Clock icon | ⚠️ icon only |

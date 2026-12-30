@@ -152,11 +152,12 @@ export function isLanguageSubject(subject: string): boolean {
   return LANGUAGE_SUBJECT.test(subject.trim())
 }
 
-const REVISION_NAME = /revis|herhal|review/i
+/** Names of the revision session the planner adds the day before an exam. */
+export const REVISION_TITLES = { en: 'Revise all topics', nl: 'Alles herhalen' } as const
 
-/** Does this topic name look like a whole-subject revision session? (Used for legacy/draft detection.) */
+/** The planner's own revision session, not a topic that happens to be called "Review chapter 3". */
 export function isRevisionName(name: string): boolean {
-  return REVISION_NAME.test(name)
+  return (Object.values(REVISION_TITLES) as string[]).includes(name.trim())
 }
 
 export type TaskType = 'vocab' | 'revision' | 'topic'

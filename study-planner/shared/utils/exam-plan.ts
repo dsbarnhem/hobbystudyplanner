@@ -1,9 +1,9 @@
-import type { DisplacedMove, DraftStudyItem, IsoDate, ScheduleSnapshot, StudyItem, SyllabusDraft } from '../types/planner'
+import type { DisplacedMove, DraftStudyItem, IsoDate, ScheduleSnapshot, StudyItem, SyllabusDraft, TaskKind } from '../types/planner'
 import { compareKeys, TOPICS_PER_SESSION } from './day-score'
 import { addDays } from './dates'
 import { checkPlacement, isNoStudyDay } from './rules'
 import { findFirstFreeDate, listPlacementDays } from './slots'
-import { clampTopicMinutes, DEFAULT_ITEM_MINUTES, dayBudgetMinutes, dayLoadMinutes, isLanguageSubject, isRevisionName, isVocabPracticeName, oneSubjectPerDay, resolveSettings, taskType } from './workload'
+import { clampTopicMinutes, DEFAULT_ITEM_MINUTES, dayBudgetMinutes, dayLoadMinutes, isLanguageSubject, isRevisionName, isVocabPracticeName, oneSubjectPerDay, resolveSettings, REVISION_TITLES, taskType } from './workload'
 
 // Exam plan distribution (design-review C10): topics come from the student or the agent,
 // dates are always assigned here so they respect the cap, day types and the exam deadline.
@@ -214,9 +214,6 @@ export interface AssignOptions {
 
 // ---------- Revision task (the day before the exam) ----------
 
-export type PlanLocale = 'en' | 'nl'
-export const REVISION_TITLES: Record<PlanLocale, string> = { en: 'Revise all topics', nl: 'Alles herhalen' }
-
 export function revisionTitle(locale: string): string {
   return REVISION_TITLES[locale === 'nl' ? 'nl' : 'en']
 }
@@ -226,22 +223,16 @@ export function revisionMinutes(_date: IsoDate, snapshot: ScheduleSnapshot): num
   return resolveSettings(snapshot.settings).revisionMinutes
 }
 
-/** Default estimate for a newly added item: revision gets revisionMinutes, everything else topicMinutes (40). */
-export function defaultNewItemMinutes(topic: string, date: IsoDate, snapshot: ScheduleSnapshot): number {
-  return isRevisionName(topic) ? revisionMinutes(date, snapshot) : resolveSettings(snapshot.settings).topicMinutes
-}
-
 type ExamLike = { subject: string; title: string; examDate: IsoDate }
 
-function draftItem(id: number, exam: ExamLike, topic: string, date: IsoDate, estMinutes: number): StudyItem {
-  const kind = isRevisionName(topic) ? 'revision' : isVocabPracticeName(topic) ? 'vocab' : 'exam_prep'
+function draftItem(id: number, exam: ExamLike, topic: string, date: IsoDate, estMinutes: number, kind: TaskKind = isVocabPracticeName(topic) ? 'vocab' : 'exam_prep'): StudyItem {
   return { id, scheduledDate: date, subject: exam.subject, kind, topicOrSection: topic, status: 'pending', examId: DRAFT_EXAM_ID, notes: '', estMinutes }
 }
 
 function planSnapshot(exam: ExamLike, snapshot: ScheduleSnapshot, items: DraftStudyItem[]): ScheduleSnapshot {
   const synthetic: StudyItem[] = items
     .filter((i) => i.scheduledDate)
-    .map((i, k) => draftItem(-(k + 1000), exam, i.topicOrSection, i.scheduledDate!, i.estMinutes ?? DEFAULT_ITEM_MINUTES))
+    .map((i, k) => draftItem(-(k + 1000), exam, i.topicOrSection, i.scheduledDate!, i.estMinutes ?? DEFAULT_ITEM_MINUTES, i.kind))
   return {
     ...snapshot,
     items: [...snapshot.items, ...synthetic],
@@ -262,11 +253,11 @@ export function findRevisionDay(exam: ExamLike, snapshot: ScheduleSnapshot, item
 
 /** Adds exactly one revision item (see findRevisionDay) unless the plan already has a revision-like topic. Result sorted by date. */
 export function addRevisionTask(items: DraftStudyItem[], exam: ExamLike, snapshot: ScheduleSnapshot, locale: string): DraftStudyItem[] {
-  if (items.some((i) => isRevisionName(i.topicOrSection))) return items
+  if (items.some((i) => i.kind === 'revision')) return items
   const date = findRevisionDay(exam, snapshot, items)
   if (!date) return items
   const est = revisionMinutes(date, snapshot)
-  const out = [...items, { topicOrSection: revisionTitle(locale), scheduledDate: date, estMinutes: est }]
+  const out = [...items, { kind: 'revision' as const, topicOrSection: revisionTitle(locale), scheduledDate: date, estMinutes: est }]
   return out.sort((a, b) => (a.scheduledDate ?? '9999').localeCompare(b.scheduledDate ?? '9999'))
 }
 
@@ -323,6 +314,8 @@ function withRevision(draft: SyllabusDraft, snapshot: ScheduleSnapshot, locale: 
 /** Full exam plan without the AI: topics (revision day reserved) plus the revision task. */
 export function planWithRevision(topics: TopicInput[], exam: ExamLike, snapshot: ScheduleSnapshot, locale: string): SyllabusDraft {
   const reserveDate = findRevisionDay(exam, snapshot)
+  // The planner adds this one itself, on the right day. Without a revision day it stays a normal topic.
+  if (reserveDate) topics = topics.filter((t) => !isRevisionName(typeof t === 'string' ? t : t.name))
   // Re-planning an exam that still has old "Vocab practice" sessions: they are not topics, so they are left out.
   if (isLanguageSubject(exam.subject)) {
     topics = topics.filter((t) => !isVocabPracticeName(typeof t === 'string' ? t : t.name))

@@ -58,13 +58,27 @@ function taskEntry(task: StudyItem, sub: string): BookEntry {
 }
 const byDate = (a: StudyItem, b: StudyItem) => a.scheduledDate.localeCompare(b.scheduledDate) || a.id - b.id
 
+/** A topic done before its day moves to today. The day book stays on its own day and keeps that topic, so the open note stays open. */
+const heldDay = ref<string | null>(null)
+const tickedHere = ref<number[]>([])
+const bookDay = computed(() => heldDay.value ?? anchorTask.value?.scheduledDate ?? null)
+
+async function tick(task: StudyItem) {
+  if (scope.value === 'day') {
+    heldDay.value = bookDay.value
+    tickedHere.value.push(task.id)
+  }
+  await toggleDone(task)
+}
+
 const entries = computed<BookEntry[]>(() => {
   const s = snapshot.value
   if (!s || !scope.value) return []
   if (scope.value === 'day') {
-    const date = anchorTask.value?.scheduledDate
+    const date = bookDay.value
     if (!date) return []
-    return visibleItemsOn(date, s)
+    const moved = s.items.filter((i) => tickedHere.value.includes(i.id) && i.scheduledDate !== date)
+    return [...visibleItemsOn(date, s), ...moved]
       .sort((a, b) => a.subject.localeCompare(b.subject) || a.id - b.id)
       .map((i) => ({ ...taskEntry(i, i.subject), key: `task-${i.id}` }))
   }
@@ -95,13 +109,19 @@ const isBook = computed(() => scope.value != null)
 const showTicks = computed(() => scope.value === 'day' || scope.value === 'exam')
 
 const focusKey = ref<string | null>(null)
+/** Phone: the list and the note take turns, each with the full width. Wider screens show both. */
+const noteOpen = ref(false)
+const cardEl = ref<HTMLElement | null>(null)
 watch(
   () => [props.taskId, props.topicId, props.examId, props.subject, scope.value] as const,
   () => {
+    heldDay.value = null
+    tickedHere.value = []
     const hit = entries.value.find(
       (e) => (props.taskId != null && e.task?.id === props.taskId) || (props.topicId != null && e.topic?.id === props.topicId)
     )
     focusKey.value = hit?.key ?? null
+    noteOpen.value = !!hit
   },
   { immediate: true }
 )
@@ -118,7 +138,7 @@ const hasTarget = computed(() => !!targetTask.value || !!targetTopic.value)
 
 const bookHeading = computed(() => {
   const count = entries.value.length
-  if (scope.value === 'day' && anchorTask.value) return t('ui.book.dayTasks', { date: formatDate(anchorTask.value.scheduledDate), count })
+  if (scope.value === 'day' && bookDay.value) return t('ui.book.dayTasks', { date: formatDate(bookDay.value), count })
   if (scope.value === 'exam') {
     const exam = snapshot.value?.exams.find((e) => e.id === bookExamId.value)
     if (exam) return t('ui.book.examTasks', { exam: exam.title, count })
@@ -177,6 +197,7 @@ function isOpenNote(d: NoteDraft, task = targetTask.value, topic = targetTopic.v
 }
 
 function showDraft(d: NoteDraft) {
+  noteOpen.value = true
   beforeTidy.value = blocks.value
   blocks.value = insertNoteBlock(blocks.value, d.blocks, splitAtCursor())
   cursor = null
@@ -255,6 +276,15 @@ function splitAtCursor(): { id: string; before: string; after: string } | null {
   after.selectNodeContents(box)
   after.setStart(cursor.range.endContainer, cursor.range.endOffset)
   return { id: cursor.id, before: html(before), after: html(after) }
+}
+
+/** Spoken words go where the cursor was, or at the end of the note. */
+function insertSpoken(text: string) {
+  const boxes = editorEl.value?.querySelectorAll<HTMLElement>('[data-block-id]')
+  const box = (cursor && textBoxOf(cursor.range.startContainer)) ?? boxes?.[boxes.length - 1]
+  if (!box?.dataset.blockId) return
+  cursor = { id: box.dataset.blockId, range: insertSpokenText(box, cursor?.range, text) }
+  changed(box)
 }
 
 function updateFormulaBlock(id: string, latex: string) {
@@ -435,12 +465,27 @@ function cancelEdit() {
   loadEditorFromRaw(noteDraft.value)
 }
 
+/** On a phone the list and the note differ in height: start at the top of what is shown now. */
+function showNote(open: boolean) {
+  noteOpen.value = open
+  if (window.matchMedia('(max-width: 767px)').matches) void nextTick(() => cardEl.value?.scrollIntoView({ block: 'start' }))
+}
+
+async function backToList() {
+  if (savingNote.value) return
+  if (isDirty.value) await saveNote()
+  if (isDirty.value) return // not saved: stay here, so nothing typed is lost
+  showNote(false)
+}
+
 async function openEntry(e: BookEntry) {
-  if (e.key === focused.value?.key || savingNote.value) return
+  if (savingNote.value) return
+  if (e.key === focused.value?.key) return showNote(true)
   // Keep what was typed: save the open note before turning the page.
   if (isDirty.value) await saveNote()
   if (isDirty.value) return // not saved: stay here, so nothing typed is lost
   focusKey.value = e.key
+  showNote(true)
 }
 
 // --- Change or remove the open topic (day and exam books) ---
@@ -492,18 +537,20 @@ async function removeTopic() {
 
 <template>
   <section
-    class="card"
+    ref="cardEl"
+    class="card scroll-mt-20"
     v-bind="uiWidget('TaskBookCard', { taskId: targetTask?.id, topicId: targetTopic?.id, examId: scope === 'exam' ? bookExamId : null, subject: scope === 'subject' ? bookSubject : null })"
     :class="isBook ? 'grid gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]' : ''"
   >
     <!-- Left page: the topics of this day / exam / subject -->
     <aside
       v-if="isBook"
-      class="space-y-3 border-b-2 border-slate-100 pb-4 md:max-h-[78vh] md:overflow-y-auto md:border-r-2 md:border-b-0 md:pr-5 md:pb-0 dark:border-slate-700"
+      class="space-y-3 border-slate-100 md:max-h-[78vh] md:overflow-y-auto md:border-r-2 md:pr-5 dark:border-slate-700"
+      :class="{ 'max-md:hidden': noteOpen }"
     >
       <p class="px-1 text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ bookHeading }}</p>
       <p v-if="entries.length === 0" class="py-6 text-base text-slate-500 dark:text-slate-400">{{ t('ui.book.noTopics') }}</p>
-      <ul class="max-h-72 space-y-3 overflow-y-auto p-1 md:max-h-none">
+      <ul class="space-y-3 p-1">
         <li v-for="e in entries" :key="e.key" class="flex items-center gap-3">
           <button
             v-if="showTicks && e.task"
@@ -511,7 +558,7 @@ async function removeTopic() {
             class="flex size-11 shrink-0 items-center justify-center rounded-full border-2 text-lg transition"
             :class="e.task.status === 'done' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-500'"
             :aria-label="e.task.status === 'done' ? t('ui.checklist.untick') : t('ui.checklist.tick')"
-            @click="toggleDone(e.task)"
+            @click="tick(e.task)"
           >
             <span v-if="e.task.status === 'done'">✓</span>
           </button>
@@ -520,7 +567,7 @@ async function removeTopic() {
             class="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 text-left transition"
             :class="
               e.key === focused?.key
-                ? 'bg-indigo-100 text-indigo-900 ring-2 ring-indigo-400 dark:bg-indigo-900/50 dark:text-indigo-100'
+                ? 'bg-slate-50 ring-1 ring-slate-200 md:bg-indigo-100 md:text-indigo-900 md:ring-2 md:ring-indigo-400 dark:bg-indigo-900/50 dark:text-indigo-100'
                 : 'bg-slate-50 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900/50 dark:ring-slate-700 dark:hover:bg-slate-700/60'
             "
             :aria-current="e.key === focused?.key ? 'true' : undefined"
@@ -528,7 +575,7 @@ async function removeTopic() {
             @click="openEntry(e)"
           >
             <span class="min-w-0 flex-1 space-y-0.5">
-              <span class="block text-base font-semibold leading-snug break-words" :class="{ 'line-through opacity-60': e.task?.status === 'done' }">{{ e.title }}</span>
+              <span class="block text-base font-semibold leading-snug break-words hyphens-auto" :class="{ 'line-through opacity-60': e.task?.status === 'done' }">{{ e.title }}</span>
               <span v-if="e.sub" class="block truncate text-sm text-slate-500 dark:text-slate-400">{{ e.sub }}</span>
             </span>
             <span v-if="entryHasNote(e)" aria-hidden="true" class="shrink-0 text-base">📝</span>
@@ -538,7 +585,8 @@ async function removeTopic() {
     </aside>
 
     <!-- Right page: the note -->
-    <div v-if="hasTarget" class="min-w-0 space-y-2">
+    <div v-if="hasTarget" class="min-w-0 space-y-2" :class="{ 'max-md:hidden': isBook && !noteOpen }">
+      <button v-if="isBook" class="btn btn-soft md:!hidden" type="button" :disabled="savingNote" @click="backToList">‹ {{ t('ui.book.back') }}</button>
       <form v-if="editingTopic" class="space-y-2" @submit.prevent="saveTopicEdit" @keydown.esc="editingTopic = false">
         <div class="flex flex-wrap gap-2">
           <input v-model="topicForm.title" class="input min-w-0 flex-1" :aria-label="t('ui.draft.topic')" />
@@ -546,8 +594,8 @@ async function removeTopic() {
         </div>
         <p v-if="topicError" class="text-xs font-medium text-rose-600 dark:text-rose-300" role="alert">{{ topicError }}</p>
         <div class="flex justify-end gap-2">
-          <button class="btn btn-soft !min-h-10 text-xs" type="button" @click="editingTopic = false">{{ t('ui.cancel') }}</button>
-          <button class="btn btn-primary !min-h-10 text-xs" type="submit" :disabled="topicBusy">{{ t('ui.save') }}</button>
+          <button class="btn btn-soft !min-h-10 pointer-coarse:!min-h-11 text-xs" type="button" @click="editingTopic = false">{{ t('ui.cancel') }}</button>
+          <button class="btn btn-primary !min-h-10 pointer-coarse:!min-h-11 text-xs" type="submit" :disabled="topicBusy">{{ t('ui.save') }}</button>
         </div>
       </form>
       <!-- One compact title line -->
@@ -562,8 +610,10 @@ async function removeTopic() {
         <!-- One toolbar line: add (formula, diagram, AI) · text style · marker · save. mousedown.prevent keeps the
              selection in the note while a format button is pressed. -->
         <div class="flex flex-wrap items-center gap-1" role="toolbar" :aria-label="t('ui.book.formatting')">
+          <!-- Phone: one line to swipe through, so the note keeps the room. -->
+          <div class="flex w-full items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] *:shrink-0 md:contents">
           <button
-            class="btn !min-h-9 !px-2.5 !text-sm"
+            class="btn !min-h-9 pointer-coarse:!min-h-11 !px-2.5 !text-sm"
             :class="helperMode === 'formula' ? 'btn-primary' : 'btn-soft'"
             type="button"
             :disabled="helperBusy"
@@ -573,7 +623,7 @@ async function removeTopic() {
             ∑ <span class="hidden xl:inline">{{ t('ui.book.addFormula') }}</span>
           </button>
           <button
-            class="btn !min-h-9 !px-2.5 !text-sm"
+            class="btn !min-h-9 pointer-coarse:!min-h-11 !px-2.5 !text-sm"
             :class="helperMode === 'diagram' ? 'btn-primary' : 'btn-soft'"
             type="button"
             :disabled="helperBusy"
@@ -583,7 +633,7 @@ async function removeTopic() {
             ◇ <span class="hidden xl:inline">{{ t('ui.book.addDiagram') }}</span>
           </button>
           <button
-            class="btn !min-h-9 !px-2.5 !text-sm"
+            class="btn !min-h-9 pointer-coarse:!min-h-11 !px-2.5 !text-sm"
             :class="helperMode === 'notes' ? 'btn-primary' : 'btn-soft'"
             type="button"
             :disabled="helperBusy"
@@ -592,35 +642,39 @@ async function removeTopic() {
           >
             ✨ {{ t('ui.book.aiShort') }}
           </button>
-          <button v-if="beforeTidy" class="btn btn-soft !min-h-9 !px-2.5 !text-sm" type="button" :disabled="helperBusy" :title="t('ui.book.undoTidy')" @click="undoTidy">↶</button>
+          <button v-if="beforeTidy" class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !px-2.5 !text-sm" type="button" :disabled="helperBusy" :title="t('ui.book.undoTidy')" @click="undoTidy">↶</button>
           <span class="mx-0.5 h-6 w-px bg-slate-200 dark:bg-slate-600" aria-hidden="true" />
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm font-bold" type="button" :title="t('ui.book.bold')" :aria-label="t('ui.book.bold')" @mousedown.prevent @click="format('bold')">B</button>
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm italic" type="button" :title="t('ui.book.italic')" :aria-label="t('ui.book.italic')" @mousedown.prevent @click="format('italic')">I</button>
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm underline" type="button" :title="t('ui.book.underline')" :aria-label="t('ui.book.underline')" @mousedown.prevent @click="format('underline')">U</button>
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.bullets')" :aria-label="t('ui.book.bullets')" @mousedown.prevent @click="format('insertUnorderedList')">•≡</button>
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.numbered')" :aria-label="t('ui.book.numbered')" @mousedown.prevent @click="format('insertOrderedList')">1≡</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm font-bold" type="button" :title="t('ui.book.bold')" :aria-label="t('ui.book.bold')" @mousedown.prevent @click="format('bold')">B</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm italic" type="button" :title="t('ui.book.italic')" :aria-label="t('ui.book.italic')" @mousedown.prevent @click="format('italic')">I</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm underline" type="button" :title="t('ui.book.underline')" :aria-label="t('ui.book.underline')" @mousedown.prevent @click="format('underline')">U</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.bullets')" :aria-label="t('ui.book.bullets')" @mousedown.prevent @click="format('insertUnorderedList')">•≡</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.numbered')" :aria-label="t('ui.book.numbered')" @mousedown.prevent @click="format('insertOrderedList')">1≡</button>
           <span class="mx-0.5 h-6 w-px bg-slate-200 dark:bg-slate-600" aria-hidden="true" />
           <button
             v-for="c in MARKER_COLORS"
             :key="c"
             type="button"
-            class="size-7 rounded-full ring-1 ring-slate-300 transition hover:scale-110 dark:ring-slate-600"
+            class="size-7 shrink-0 rounded-full pointer-coarse:size-10 ring-1 ring-slate-300 transition hover:scale-110 dark:ring-slate-600"
             :class="`hl-${c}`"
             :title="t(`ui.book.markerColor.${c}`)"
             :aria-label="t(`ui.book.markerColor.${c}`)"
             @mousedown.prevent
             @click="marker(c)"
           />
-          <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.noMarker')" :aria-label="t('ui.book.noMarker')" @mousedown.prevent @click="marker(null)">⌫</button>
+          <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm" type="button" :title="t('ui.book.noMarker')" :aria-label="t('ui.book.noMarker')" @mousedown.prevent @click="marker(null)">⌫</button>
+          </div>
           <span class="ml-auto flex items-center gap-1">
             <template v-if="showTicks && targetTask">
-              <button class="btn btn-soft !min-h-9 !w-9 !px-0 !text-sm" type="button" :aria-label="t('ui.book.changeTopic')" :title="t('ui.book.changeTopic')" @click="startTopicEdit">✎</button>
-              <button class="btn btn-danger !min-h-9 !w-9 !px-0 !text-sm" type="button" :aria-label="t('ui.remove')" :title="t('ui.remove')" @click="removeTopic">🗑</button>
+              <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm" type="button" :aria-label="t('ui.book.changeTopic')" :title="t('ui.book.changeTopic')" @click="startTopicEdit">✎</button>
+              <button class="btn btn-danger !min-h-9 pointer-coarse:!min-h-11 !w-9 !px-0 !text-sm" type="button" :aria-label="t('ui.remove')" :title="t('ui.remove')" @click="removeTopic">🗑</button>
             </template>
-            <button class="btn btn-soft !min-h-9 !px-3 !text-sm" type="button" :disabled="!isDirty || savingNote" @click="cancelEdit">{{ t('ui.cancel') }}</button>
-            <button class="btn btn-primary !min-h-9 !px-4 !text-sm" type="submit" :disabled="!isDirty || savingNote">💾 {{ t('ui.save') }}</button>
+            <button class="btn btn-soft !min-h-9 pointer-coarse:!min-h-11 !px-3 !text-sm" type="button" :disabled="!isDirty || savingNote" @click="cancelEdit">{{ t('ui.cancel') }}</button>
+            <button class="btn btn-primary !min-h-9 pointer-coarse:!min-h-11 !px-4 !text-sm" type="submit" :disabled="!isDirty || savingNote">💾 {{ t('ui.save') }}</button>
           </span>
         </div>
+
+        <!-- A new note is a new button: it stops listening and starts in that subject's language. -->
+        <SpeakButton :key="`${targetTopic?.id}|${targetTask?.id}`" :subject="targetTopic?.subject ?? targetTask?.subject" :disabled="helperBusy" @text="insertSpoken" />
 
         <!-- AI notes: write what the student asks for (at the cursor), or tidy up the whole note -->
         <div v-if="helperMode === 'notes'" class="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-800 dark:bg-indigo-950/25">
@@ -632,12 +686,12 @@ async function removeTopic() {
               :placeholder="t('ui.book.writePlaceholder')"
               @keydown.enter.prevent="runHelper('write')"
             />
-            <button class="btn btn-primary !min-h-10 !px-3 text-xs" type="button" :disabled="helperBusy || !helperPrompt.trim()" @click="runHelper('write')">
+            <button class="btn btn-primary !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs" type="button" :disabled="helperBusy || !helperPrompt.trim()" @click="runHelper('write')">
               {{ helperBusy ? '…' : `✍️ ${t('ui.book.writeButton')}` }}
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2 border-t border-indigo-100 pt-2 dark:border-indigo-900">
-            <button class="btn btn-soft !min-h-10 !px-3 text-xs" type="button" :disabled="helperBusy || !hasContent" @click="runHelper('rewrite')">
+            <button class="btn btn-soft !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs" type="button" :disabled="helperBusy || !hasContent" @click="runHelper('rewrite')">
               {{ helperBusy ? '…' : `✨ ${t('ui.book.tidyButton')}` }}
             </button>
             <span class="text-xs text-slate-500 dark:text-slate-400">{{ t('ui.book.tidyHint') }}</span>
@@ -657,7 +711,7 @@ async function removeTopic() {
               @keydown.enter.prevent="runHelper(helperMode === 'formula' ? 'formula' : 'diagram')"
             />
             <button
-              class="btn btn-primary !min-h-10 !px-3 text-xs"
+              class="btn btn-primary !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs"
               type="button"
               :disabled="helperBusy || !helperPrompt.trim()"
               @click="runHelper(helperMode === 'formula' ? 'formula' : 'diagram')"
@@ -672,7 +726,7 @@ async function removeTopic() {
                 v-for="p in FORMULA_PRESETS"
                 :key="p.label"
                 type="button"
-                class="rounded-full bg-white px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:bg-slate-800 dark:text-indigo-200 dark:ring-indigo-700"
+                class="rounded-full bg-white px-2.5 py-1 font-medium pointer-coarse:min-h-11 pointer-coarse:px-3 text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:bg-slate-800 dark:text-indigo-200 dark:ring-indigo-700"
                 @click="insertBlock({ id: makeBlockId(), type: 'formula', latex: p.latex, label: p.label }); helperMode = null"
               >
                 ∑ {{ p.label }}
@@ -683,7 +737,7 @@ async function removeTopic() {
                 v-for="p in DIAGRAM_PRESETS"
                 :key="p.label"
                 type="button"
-                class="rounded-full bg-white px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50 dark:bg-slate-800 dark:text-emerald-200 dark:ring-emerald-700"
+                class="rounded-full bg-white px-2.5 py-1 font-medium pointer-coarse:min-h-11 pointer-coarse:px-3 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50 dark:bg-slate-800 dark:text-emerald-200 dark:ring-emerald-700"
                 @click="insertBlock({ id: makeBlockId(), type: 'diagram', code: p.code, label: p.label }); helperMode = null"
               >
                 ◇ {{ p.label }}
@@ -696,13 +750,13 @@ async function removeTopic() {
 
         <!-- Structured blocks: text, formula, diagram. They scroll on their own, so the buttons above stay in view.
              A text box is the full page only while the note is just text. -->
-        <div ref="editorEl" class="max-h-[calc(100dvh-15rem)] min-h-64 space-y-2.5 overflow-y-auto overscroll-contain pr-1">
+        <div ref="editorEl" class="max-h-[calc(100dvh-18.5rem)] min-h-64 space-y-2.5 overflow-y-auto overscroll-contain pr-1">
           <!-- Revision note: what the AI made of the topic notes. Not editable, so an update never touches the student's own text. -->
           <div v-if="sources && (summary || sources.topics.length || sources.missing.length)" class="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-800 dark:bg-indigo-950/25">
             <div class="flex flex-wrap items-center gap-2">
               <p class="text-sm font-bold">✨ {{ t('ui.book.summaryTitle') }}</p>
               <p v-if="summaryBusy" class="text-sm text-slate-600 dark:text-slate-300" role="status">{{ t('ui.book.summaryBusy') }}</p>
-              <button v-else-if="summaryOld" class="btn btn-soft ml-auto !min-h-10 !px-3 text-xs" type="button" @click="updateSummary">{{ t(summary ? 'ui.book.summaryUpdate' : 'ui.book.summaryMake') }}</button>
+              <button v-else-if="summaryOld" class="btn btn-soft ml-auto !min-h-10 pointer-coarse:!min-h-11 !px-3 text-xs" type="button" @click="updateSummary">{{ t(summary ? 'ui.book.summaryUpdate' : 'ui.book.summaryMake') }}</button>
             </div>
             <p v-if="summaryFailed" class="text-xs font-medium text-rose-600 dark:text-rose-300" role="alert">{{ t('ui.book.summaryFailed') }}</p>
             <RichNoteView v-if="summaryNote" :content="summaryNote" />

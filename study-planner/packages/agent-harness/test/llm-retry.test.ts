@@ -59,4 +59,10 @@ describe('classifyLlmError', () => {
     expect(classifyLlmError(new Error('weird')).code).toBe('unknown')
     expect(describeLlmError(httpErr(429, 'quota'))).toBe('llm:rate_limited: 429 quota')
   })
+
+  it("gives the provider's own reason, which the SDK hides in the body", () => {
+    const sdkError = (body: string) => Object.assign(httpErr(400, 'API error occurred: {}'), { body })
+    expect(describeLlmError(sdkError('{"error":{"code":400,"message":"API key not valid."}}'))).toBe('llm:bad_request: 400 API key not valid.')
+    expect(describeLlmError(sdkError('<html>'))).toBe('llm:bad_request: 400 API error occurred: {}')
+  })
 })

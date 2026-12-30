@@ -60,7 +60,7 @@ onMounted(() => {
         </div>
         <button
           type="button"
-          class="shrink-0 rounded-full px-1.5 py-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700"
+          class="shrink-0 rounded-full px-1.5 py-0.5 pointer-coarse:size-11 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700"
           :disabled="removingId === m.id"
           :aria-label="t('ui.remove')"
           @click="deleteSavedMemory(m.id)"

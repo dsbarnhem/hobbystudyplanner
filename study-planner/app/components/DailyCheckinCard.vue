@@ -119,7 +119,7 @@ function openChat() {
           v-for="s in subjectOptions"
           :key="s"
           type="button"
-          class="rounded-full bg-indigo-100 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-200 dark:hover:bg-indigo-900"
+          class="rounded-full bg-indigo-100 px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-200 dark:hover:bg-indigo-900"
           @click="pickSubject(homeworkRows, s)"
         >
           + {{ s }}
@@ -153,7 +153,7 @@ function openChat() {
             v-for="s in subjectOptions"
             :key="s"
             type="button"
-            class="rounded-full bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-100"
+            class="rounded-full bg-slate-200 px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-slate-800 transition hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-100"
             @click="pickSubject(prepRows, s)"
           >
             + {{ s }}

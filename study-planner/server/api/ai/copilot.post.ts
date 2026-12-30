@@ -9,6 +9,7 @@ import { loadMemories, persistMemoryOps } from '../../agent/memory'
 import { neonStore, type LlmClient } from '../../harness'
 import { progressPayload } from '../../agent/progress'
 import { errorText } from '../../utils/error-log'
+import { failed, type RunFacts } from '../../agent/run-log'
 import type { AgentProgress, SilentFailure } from '../../agent/types'
 import type { H3Event } from 'h3'
 import type { ApiResponse } from '#shared/types/planner'
@@ -52,7 +53,9 @@ const bodySchema = z
     /** What the student has on screen. Checked on its own (parseUiContext), so a bad one never blocks the question. */
     uiContext: z.unknown().optional(),
     /** Proactive check-in: the server substitutes the sentinel message and ignores message/history. */
-    checkin: z.boolean().optional()
+    checkin: z.boolean().optional(),
+    /** The app asks by itself to explain the options of the student's own change; counted apart from their questions. */
+    explain: z.boolean().optional()
   })
   .refine((v) => v.checkin === true || v.message !== undefined, { path: ['message'], message: 'message required' })
 
@@ -113,7 +116,27 @@ async function runCopilot(
   const onFailure = (f: SilentFailure) => void logError({ source: 'ai_copilot', route: '/api/ai/copilot', method: 'POST', ...f, profileId }, { event, background: true })
   const ask = (client?: LlmClient): Promise<LeviResult> =>
     runLevi({ ...agentInput, client, debug, customPrompt, checkinAbout: reason?.about, onFailure, session: { store: neonStore(useDb()), profileId, id: b.sessionId } })
-  const result = geminiApiKey ? await withUsage({ apiKey: geminiApiKey, feature: isCheckin ? 'checkin' : 'chat', profileId }, ask) : await ask()
+  let run: RunFacts | undefined
+  const result = geminiApiKey
+    ? await withUsage(
+        {
+          apiKey: geminiApiKey,
+          feature: isCheckin ? 'checkin' : b.explain ? 'plan_explanation' : 'chat',
+          trigger: isCheckin ? 'first_visit' : 'student',
+          profileId
+        },
+        async (client, facts) => {
+          run = facts
+          const r = await ask(client)
+          Object.assign(facts, {
+            sessionId: r.sessionId, promptVersion: r.promptVersion, intent: r.reply.intent, skills: r.skillsUsed ?? [], warnings: r.warnings,
+            tools: r.toolCalls.map(({ name, ok }) => ({ name, ok }))
+          })
+          if (r.aiUnavailable) failed(facts, r.warnings.find((w) => w.startsWith('llm:')))
+          return r
+        }
+      )
+    : await ask()
 
   // A greeting that failed is no message: the student did not ask anything.
   const silent = isCheckin && result.aiUnavailable
@@ -160,11 +183,12 @@ async function runCopilot(
       { event }
     )
   }
-  if (!isCheckin) void logTurnIssues(event, b, result, profile ?? FALLBACK_PROFILE, input.message)
+  if (!isCheckin) void logTurnIssues(event, b, result, profile ?? FALLBACK_PROFILE, input.message, run?.id)
   if (silent) return ok({ skipped: true })
   return ok({
     ...result.reply,
     ...(result.sessionId ? { sessionId: result.sessionId } : {}),
+    ...(run?.id ? { runId: run.id } : {}),
     ...(result.proposedItem ? { proposedItem: result.proposedItem } : {}),
     ...(result.proposedSubjects ? { proposedSubjects: result.proposedSubjects } : {}),
     ...(result.proposedChanges ? { proposedChanges: result.proposedChanges } : {}),
@@ -178,7 +202,7 @@ async function runCopilot(
 }
 
 /** Non-technical agent problems (Levi's own report_issue + code signals) -> agent_issues. Never throws. */
-async function logTurnIssues(event: H3Event, b: CopilotBody, result: AgentRunResult, profile: StudentProfile, message: string) {
+async function logTurnIssues(event: H3Event, b: CopilotBody, result: AgentRunResult, profile: StudentProfile, message: string, runId?: number) {
   try {
     const list: Array<Pick<AgentIssue, 'source' | 'category' | 'severity' | 'summary' | 'detail'>> = []
     if (result.reportedIssue) {
@@ -198,7 +222,7 @@ async function logTurnIssues(event: H3Event, b: CopilotBody, result: AgentRunRes
     const names = await loadProfileNames(profile.name)
     for (const i of list) {
       void logAgentIssue(
-        { ...i, intent: result.reply.intent, tools: result.toolCalls.map((t) => t.name), promptVersion: result.promptVersion, locale: profile.locale, studentMessage: message, leviReply: result.reply.replyText, names },
+        { ...i, detail: { ...i.detail, ...(runId ? { runId } : {}) }, intent: result.reply.intent, tools: result.toolCalls.map((t) => t.name), promptVersion: result.promptVersion, locale: profile.locale, studentMessage: message, leviReply: result.reply.replyText, names },
         { event: event as never }
       )
     }

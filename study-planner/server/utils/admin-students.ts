@@ -1,0 +1,35 @@
+import type { IsoDate, StudentMemory } from '#shared/types/planner'
+import { loadMemories } from '../agent/memory'
+import { loadSnapshot, useDb } from './db'
+import { studentDetail, studentReport, type StudentDetail, type StudentReport } from './student-report'
+
+interface StudentFacts {
+  id: number
+  name: string
+  schoolYear: string
+  lastChat: string | null
+  /** The last 30 days. */
+  questions: number
+  cost: number
+}
+export type AdminStudent = StudentFacts & StudentReport
+export type AdminStudentDetail = StudentFacts & StudentDetail & { memories: StudentMemory[] }
+
+/** All students, or the one with this id. */
+async function loadFacts(id: number | null): Promise<StudentFacts[]> {
+  return (await useDb()`
+    SELECT p.id, p.name, p.school_year AS "schoolYear",
+      (SELECT MAX(s.updated_at) FROM agent_sessions s WHERE s.profile_id = p.id) AS "lastChat",
+      COUNT(u.id) FILTER (WHERE u.feature = 'chat')::int AS questions, COALESCE(SUM(u.cost), 0)::float8 AS cost
+    FROM student_profile p LEFT JOIN ai_usage u ON u.profile_id = p.id AND u.created_at > NOW() - INTERVAL '30 days'
+    WHERE ${id}::int IS NULL OR p.id = ${id}
+    GROUP BY p.id ORDER BY p.name`) as unknown as StudentFacts[]
+}
+
+export const listAdminStudents = async (today: IsoDate): Promise<AdminStudent[]> =>
+  Promise.all((await loadFacts(null)).map(async (f) => ({ ...f, ...studentReport(await loadSnapshot(f.id, today)) })))
+
+export async function loadAdminStudent(id: number, today: IsoDate): Promise<AdminStudentDetail | null> {
+  const [[facts], snapshot, memories] = await Promise.all([loadFacts(id), loadSnapshot(id, today), loadMemories(id)])
+  return facts ? { ...facts, ...studentDetail(snapshot), memories } : null
+}
