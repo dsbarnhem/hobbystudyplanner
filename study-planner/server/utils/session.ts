@@ -25,13 +25,14 @@ export function verifySessionToken(token: string | undefined | null, secret: str
   return given.length === expected.length && timingSafeEqual(given, expected) ? id : null
 }
 
-function secret(): string {
+/** Signs the session cookie and the ChatGPT tokens. */
+export function signingSecret(): string {
   const { sessionSecret, databaseUrl } = serverConfig()
   return sessionSecret || databaseUrl
 }
 
 export function setSessionCookie(event: H3Event, profileId: number): void {
-  setCookie(event, PIN_COOKIE, makeSessionToken(profileId, secret()), {
+  setCookie(event, PIN_COOKIE, makeSessionToken(profileId, signingSecret()), {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
@@ -45,7 +46,7 @@ export function clearSessionCookie(event: H3Event): void {
 }
 
 export function readSessionProfileId(event: H3Event): number | null {
-  return verifySessionToken(getCookie(event, PIN_COOKIE), secret())
+  return verifySessionToken(getCookie(event, PIN_COOKIE), signingSecret())
 }
 
 /** The authenticated profile of this request (set by server/middleware/pin.ts). Throws 401 pin_required otherwise. */

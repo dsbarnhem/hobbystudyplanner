@@ -32,6 +32,7 @@
     "generic": "Er ging iets mis. Probeer het opnieuw.",
     "network": "Kon de server niet bereiken.",
     "pin_required": "Voer je pincode in.",
+    "connect_invalid": "Deze link werkt niet meer. Ga terug naar ChatGPT en koppel opnieuw.",
     "bad_pin": "Die pincode klopt niet.",
     "pin_locked": "Te vaak fout geprobeerd. Probeer het over 5 minuten opnieuw.",
     "pin_not_set": "Dit profiel heeft nog geen pincode. Vraag hulp om er een in te stellen.",
@@ -509,6 +510,18 @@
       "confirmPin": "Nieuwe pincode nog een keer",
       "changeSubmit": "Pincode wijzigen",
       "changed": "Pincode gewijzigd"
+    },
+    "chatgpt": {
+      "connectTitle": "ChatGPT koppelen aan je planner?",
+      "can": "ChatGPT kan je taken, toetsen en aantekeningen zien, iets aan je aantekeningen toevoegen en taken afvinken. Wat het opzoekt, gaat naar OpenAI, het bedrijf achter ChatGPT. Je pincode ziet het nooit.",
+      "who": "Wie ben jij?",
+      "enterPin": "Typ je pincode en druk op Toestaan",
+      "allow": "Toestaan",
+      "no": "Nee, ga terug",
+      "title": "ChatGPT is gekoppeld",
+      "disconnect": "ChatGPT loskoppelen",
+      "confirm": "ChatGPT loskoppelen? Het kan je planner dan niet meer zien, tot je het opnieuw koppelt.",
+      "disconnected": "ChatGPT is losgekoppeld."
     },
     "logout": {
       "button": "Ander profiel / Uitloggen",

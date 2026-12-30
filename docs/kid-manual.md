@@ -88,6 +88,8 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | One test subject per day | Tick the box → **Save** | ⚠️ tuning control |
 | Make Levi forget something | **What Levi remembers** → remove it | ✅ |
 | Change PIN | Old PIN, new PIN twice → **Change PIN** | ✅ |
+| Connect ChatGPT | In ChatGPT, not here: add the planner (once, with a parent) → it opens a planner page → your name → PIN → **Allow** | ⚠️ adding it in ChatGPT needs help |
+| Stop ChatGPT | **Disconnect ChatGPT** at the bottom (only there when it is connected) | ✅ |
 
 ## Still to fix
 

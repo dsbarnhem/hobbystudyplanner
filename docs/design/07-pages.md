@@ -26,6 +26,7 @@ Rules:
 | `/notes` | Notes | `single` | subject pills + `TaskBookCard` (subject book: topics left, note right) |
 | `/profile` | Profile | `single` | `ProfileCard` |
 | `/pin` | Sign in | none | PIN pad and profile list (page chrome, not a component) |
+| `/connect` | Connect ChatGPT | none | opened by ChatGPT: what it may do, profile list, PIN pad, Allow |
 
 **Admin** (`/admin`, own PIN, English only, reads only). Every page leads to the details behind it:
 
@@ -54,7 +55,7 @@ The month view had to share the home page with the checklist. A page of its own 
 Subject pills pick a subject; `TaskBookCard` shows that subject as a book: one entry per topic on the left (one topic, one note), the note on the right as a big lined page. It edits the study note with text, formula (`NoteFormulaBlock`) and diagram (`NoteDiagramBlock`) blocks (including plain-words AI generation via `/api/ai/note-helper`). The note is always open for editing (no separate read view); Save and Cancel (back to the last saved note) work once something changed, and the note scrolls on its own so the buttons stay in view. Text boxes are rich text (`NoteTextBlock`): bold, italic, underline, bullet and numbered lists, and a marker in four colours. A formula or diagram goes where the cursor is (the text there is split around it), and there is always a text box before, between and after them to keep typing. "AI Study Notes" either writes what the student asks for at the cursor (`write`), or tidies up the whole note (`rewrite`: the student's own content, more structured, formulas as formula blocks, a diagram where a process is described; Undo puts it back). The URL keeps `?subject=` so Levi and other pages can link into it.
 
 ### Profile (`/profile`)
-`ProfileCard` holds, in this order: name and school year, subjects (add, rename, remove), vocab languages and their order, study session settings and "one subject per day", notes for Levi, what Levi remembers, the student's rules as plain sentences, and the PIN change. First run shows only the welcome fields.
+`ProfileCard` holds, in this order: name and school year, subjects (add, rename, remove), vocab languages and their order, study session settings and "one subject per day", notes for Levi, what Levi remembers, the student's rules as plain sentences, and the PIN change. First run shows only the welcome fields. `ChatGptCard` (Disconnect ChatGPT) is below it, only when ChatGPT is connected.
 
 ### Sign in (`/pin`)
 Unchanged: profile list, create profile with a 4-digit PIN, PIN pad. A wrong PIN shakes; too many tries lock the profile for a while. No other page is reachable without the session cookie.

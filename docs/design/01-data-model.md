@@ -102,6 +102,9 @@ Escalation order for a new task: empty slot, then move tasks, then `extended` (s
 ### memory  (`student_memories`)
 `id, profile_id, category (preference|strength|difficulty|like|dislike|schedule), content <= 240, updated_at`.
 
+### ChatGPT connection  (`chatgpt_connections`)
+`id (uuid), profile_id, generation (number of the current refresh token), renewed_at, created_at`. One row per connection; deleting it disconnects. See [06-agent-tools.md](06-agent-tools.md).
+
 ## 3. Derived, never stored
 - **Streak**, **day complete**, **day load** (sum of pending task minutes), **day capacity** (the day's session length from 2.2, minus commitments), **free time**, **today**.
 

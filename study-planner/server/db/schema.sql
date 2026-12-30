@@ -298,6 +298,16 @@ CREATE TABLE IF NOT EXISTS agenda_rules (
 
 CREATE INDEX IF NOT EXISTS idx_agenda_rules_profile ON agenda_rules (profile_id);
 
+-- A student's connection with ChatGPT (server/services/chatgpt.ts). Deleting the row disconnects it.
+CREATE TABLE IF NOT EXISTS chatgpt_connections (
+  id UUID PRIMARY KEY,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  generation INT NOT NULL DEFAULT 0,
+  renewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_chatgpt_connections_profile ON chatgpt_connections (profile_id);
+
 ALTER TABLE study_items ADD COLUMN IF NOT EXISTS topic_id INT REFERENCES topics(id) ON DELETE SET NULL;
 
 -- Backfill (idempotent). Keep in step with syncTopicQueries in server/utils/mutations.ts.

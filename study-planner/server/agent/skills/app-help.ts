@@ -39,6 +39,7 @@ export const appHelp: AgentSkill = {
     `Speaking instead of typing: 🎤 ${label('speech.start')}, above the note and above the chat box. Pick the language next to it (one at a time), press ${label('speech.stop')} when done. No such button: that browser cannot do it; Chrome, Edge and Safari can.`,
     `Revision note: the revision task the day before an exam makes a summary of the notes on all its topics by itself when you open it. Their own text under it always stays.`,
     `Settings (${page.settings}): name, language, school year, ${label('profile.subjects')}, ${label('profile.vocabLanguages')}, ${label('profile.oneSubject')}. Press ${label('save')} at the end. Further down: ${label('profile.rules.title')}, ${label('pin.changeTitle')} (current PIN, then the new one twice) and ${label('profile.memories')} (see or remove what you remember).`,
+    `ChatGPT: only when it is connected, ${page.settings} has ${label('chatgpt.disconnect')} at the bottom. Connecting starts in ChatGPT itself, not in this app.`,
     `Chat with you: ${label('assistant.newChat')} starts over, the clock icon shows ${label('assistant.pastChats')}. A plan you suggest is only saved with ${label('assistant.plan.apply')}.`,
     `Someone else on this device: ⇄ ${label('logout.short')} at the top.`,
     'What you can help with: planning (tasks, exams, busy days), notes (explain, write, summarise, quiz), study tips, and finding things in the app.'

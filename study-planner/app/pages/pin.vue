@@ -26,25 +26,6 @@ const createStep = ref<CreateStep>('name')
 const newName = ref('')
 const firstPin = ref('')
 
-const AVATAR_COLORS = [
-  'bg-indigo-500',
-  'bg-rose-500',
-  'bg-emerald-600',
-  'bg-amber-500',
-  'bg-sky-500',
-  'bg-fuchsia-500',
-  'bg-teal-600',
-  'bg-orange-500'
-]
-
-function avatarColor(p: ProfileSummary) {
-  return AVATAR_COLORS[Math.abs(p.id) % AVATAR_COLORS.length]
-}
-
-function initial(name: string) {
-  return (name.trim().charAt(0) || '?').toUpperCase()
-}
-
 async function loadProfiles() {
   loading.value = true
   loadFailed.value = ''
@@ -191,7 +172,7 @@ onMounted(loadProfiles)
             class="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-indigo-400 hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-300"
             @click="choose(p)"
           >
-            <span class="flex h-14 w-14 items-center justify-center rounded-full text-2xl font-extrabold text-white" :class="avatarColor(p)" aria-hidden="true">{{ initial(p.name) }}</span>
+            <ProfileAvatar :profile="p" />
             <span class="w-full truncate text-sm font-semibold">{{ p.name }}</span>
           </button>
         </li>
@@ -211,7 +192,7 @@ onMounted(loadProfiles)
 
     <!-- enter PIN -->
     <template v-else-if="view === 'enter' && selected">
-      <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-3xl font-extrabold text-white" :class="avatarColor(selected)" aria-hidden="true">{{ initial(selected.name) }}</span>
+      <ProfileAvatar class="mx-auto" :profile="selected" large />
       <h1 class="text-xl font-bold">{{ t('ui.pin.hello', { name: selected.name }) }}</h1>
       <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('ui.pin.enterPrompt') }}</p>
       <PinPad v-model="pin" :disabled="busy" :shake="shake" @complete="submitLogin" />

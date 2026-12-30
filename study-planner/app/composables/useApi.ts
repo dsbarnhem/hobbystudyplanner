@@ -227,6 +227,11 @@ export function useApi() {
     listProfiles: () => call<{ profiles: ProfileSummary[] }>('GET', '/api/auth/profiles'),
     createLoginProfile: (name: string, pin: string) => call<ProfileSummary>('POST', '/api/auth/profiles', { name, pin }),
     login: (profileId: number, pin: string) => call<ProfileSummary>('POST', '/api/auth/pin', { profileId, pin }),
+    /** The connect page: `request` is what ChatGPT put in its address. */
+    checkChatGptRequest: (request: Record<string, unknown>) => call<{ cancelUrl: string }>('GET', '/api/auth/chatgpt', undefined, request),
+    allowChatGpt: (profileId: number, pin: string, request: Record<string, unknown>) => call<{ url: string }>('POST', '/api/auth/chatgpt', { profileId, pin, request }),
+    chatGptStatus: () => call<{ connected: boolean }>('GET', '/api/student/chatgpt'),
+    disconnectChatGpt: () => call<{ connected: boolean }>('DELETE', '/api/student/chatgpt'),
     logout: () => call<unknown>('POST', '/api/auth/logout', {}),
     me: () => call<ProfileSummary>('GET', '/api/auth/me'),
     changePin: (currentPin: string, newPin: string) => call<unknown>('POST', '/api/student/pin', { currentPin, newPin }),
