@@ -35,7 +35,13 @@ export default defineNuxtConfig({
     geminiApiKey: '',
     sessionSecret: '',
     public: {
-      agentEnabled: true
+      agentEnabled: true,
+      // Which version is live, for Admin > System. Filled in when Vercel builds; empty commit = built on this computer.
+      build: {
+        commit: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7),
+        branch: process.env.VERCEL_GIT_COMMIT_REF ?? '',
+        time: new Date().toISOString()
+      }
     }
   }
 })

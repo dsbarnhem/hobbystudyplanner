@@ -35,7 +35,7 @@ Rules:
 | `/admin/agents` **Agents**, Dashboard | Cost against the budget, failed runs, accepted plans, insights (the daily report on Levi), a card per AI job (`app/utils/ai-agents.ts`), cost and limits, logged problems | runs, prompts, the chats behind an insight |
 | `/admin/agents/runs` | Every AI run, filtered by `?agent=`, `?student=`, `?result=` | `/admin/agents/runs/<id>`: request by request, with the whole chat; `/admin/agents/chats/<id>` |
 | `/admin/agents/prompts` | Per agent (`?agent=`): Levi's instructions to edit, how each version did, and what was really sent | the run that used it |
-| `/admin/system` **System** | Technical errors | |
+| `/admin/system` **System** | The version that is live (commit, branch, build time), technical errors | |
 
 A number on a tab means something needs a look: students with overdue work or an exam that will not fit, and failed runs and errors of the last 24 hours.
 
