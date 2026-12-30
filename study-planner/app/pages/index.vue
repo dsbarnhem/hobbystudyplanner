@@ -31,6 +31,7 @@ onMounted(async () => {
     </div>
 
     <template v-else>
+      <FriendNews class="mb-4" />
       <DailyCheckinCard class="mb-4" />
       <SurfaceRenderer />
     </template>

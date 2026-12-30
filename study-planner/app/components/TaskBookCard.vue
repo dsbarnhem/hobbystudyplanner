@@ -578,6 +578,7 @@ async function removeTopic() {
               <span class="block text-base font-semibold leading-snug break-words hyphens-auto" :class="{ 'line-through opacity-60': e.task?.status === 'done' }">{{ e.title }}</span>
               <span v-if="e.sub" class="block truncate text-sm text-slate-500 dark:text-slate-400">{{ e.sub }}</span>
             </span>
+            <NoteSharedMark v-if="e.topic" :topic-id="e.topic.id" />
             <span v-if="entryHasNote(e)" aria-hidden="true" class="shrink-0 text-base">📝</span>
           </button>
         </li>
@@ -605,6 +606,9 @@ async function removeTopic() {
         </span>
         <span class="min-w-0 text-xl font-extrabold">{{ targetTask?.topicOrSection ?? targetTopic?.name }}</span>
       </p>
+
+      <!-- A revision note has no topic: it is private. -->
+      <NoteSharing v-if="targetTopic" :key="targetTopic.id" :topic-id="targetTopic.id" />
 
       <form :id="formId" :data-ui-saved="!isDirty && !helperPrompt.trim()" class="space-y-2" @submit.prevent="saveNote">
         <!-- One toolbar line: add (formula, diagram, AI) · text style · marker · save. mousedown.prevent keeps the
@@ -750,7 +754,7 @@ async function removeTopic() {
 
         <!-- Structured blocks: text, formula, diagram. They scroll on their own, so the buttons above stay in view.
              A text box is the full page only while the note is just text. -->
-        <div ref="editorEl" class="max-h-[calc(100dvh-18.5rem)] min-h-64 space-y-2.5 overflow-y-auto overscroll-contain pr-1">
+        <div ref="editorEl" class="max-h-[calc(100dvh-21.75rem)] min-h-64 space-y-2.5 overflow-y-auto overscroll-contain pr-1">
           <!-- Revision note: what the AI made of the topic notes. Not editable, so an update never touches the student's own text. -->
           <div v-if="sources && (summary || sources.topics.length || sources.missing.length)" class="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-800 dark:bg-indigo-950/25">
             <div class="flex flex-wrap items-center gap-2">

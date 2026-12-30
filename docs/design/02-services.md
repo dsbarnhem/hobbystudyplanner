@@ -59,6 +59,13 @@ All under `server/api/`. Each is a thin zod-validated wrapper over a service.
 **Topics**
 - `GET /api/topics`, `POST /api/topics`, `PATCH /api/topics/[id]`, `DELETE /api/topics/[id]`
 
+**Friends and shared notes** (`SocialService`)
+- `GET /api/social`: friends, requests, notes shared with me, own shared notes and new comments, in one read.
+- `POST /api/social/friends` (ask), `PATCH /api/social/friends/[id]` (accept), `DELETE /api/social/friends/[id]` (no, take back or remove). `[id]` is the other student.
+- `PATCH /api/social/messages/[id]`: "Got it" on a message from the parent. Sent with `POST /api/admin/messages` (one student, or `null` for all); the admin can list and delete them.
+- `PUT /api/topics/[id]/shares`: exactly these friends may read the note. Owner only.
+- `GET /api/topics/[id]/comments` (the note with its comments, marks them read), `POST /api/topics/[id]/comments`, `DELETE /api/comments/[id]`
+
 **Calendar**
 - `GET /api/calendar/setup`: rules, commitments, day overrides, languages, settings.
 - `PATCH /api/calendar/days`: day remark only (type and session go through propose and schedule).

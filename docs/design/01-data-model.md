@@ -102,6 +102,16 @@ Escalation order for a new task: empty slot, then move tasks, then `extended` (s
 ### memory  (`student_memories`)
 `id, profile_id, category (preference|strength|difficulty|like|dislike|schedule), content <= 240, updated_at`.
 
+### friends and shared notes
+- `friendships`: `requester_id, addressee_id, status (pending|accepted)`. One row per pair. Saying no or ending it deletes the row and every share between the two.
+- `topic_shares`: `topic_id, profile_id`. Who may read the note of a topic and comment. Only accepted friends of the owner. Only the owner edits the note.
+- `topic_comments`: `topic_id, profile_id, parent_id, body <= 1000`. One level of replies. Deleted by the writer or the owner of the note.
+- `topic_reads`: `topic_id, profile_id, seen_at`. Gives "new" and the number of new comments.
+
+- `parent_messages`: `profile_id, body <= 300, seen_at`. From the admin to one student, or one row for each. `seen_at` is set by "Got it".
+
+These are not in the snapshot, so Levi and the engine never see them.
+
 ## 3. Derived, never stored
 - **Streak**, **day complete**, **day load** (sum of pending task minutes), **day capacity** (the day's session length from 2.2, minus commitments), **free time**, **today**.
 

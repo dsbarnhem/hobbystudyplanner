@@ -66,6 +66,11 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | Add a formula or drawing | While editing: **∑ Formula** or **◇ Diagram** → describe it → **Write/Draw with AI** | ✅ |
 | Let the AI write or tidy up | Above the note: **✨ AI notes** → **Write** or **Tidy up what I wrote** (**↶** undoes it) | ✅ |
 | Get a summary for a test | Open the revision task: the summary of all your notes appears by itself | ✅ |
+| Share a note | Open the note → **👥 Share** → tick friends → **Save**. Untick to stop | ✅ |
+| Read a friend's note | **Notes** → **👥 Shared with me** → click the note (or click the line on Home). You can read it, not change it | ✅ |
+| Comment or answer | Under a friend's note, or **💬 Comments** above your own → type → **Send**; **↩ Reply** answers one | ✅ |
+| Read a message from my parent | Home, or Levi's bubble on other pages → **Got it** | ✅ |
+| See what friends did | Home shows it. On other pages Levi tells it in a small bubble: **Look** goes there, **Later** closes it | ✅ |
 | Find a note | **Notes** → pick the subject's pill → click the topic (📝 = has a note). Phone: **Back to the list** returns to the topics | ✅ |
 
 ## Levi (the round face, bottom right)
@@ -82,6 +87,8 @@ The ratings are a judgement from the screens and code, not a test with kids.
 
 | I want to… | Do this | Kid check |
 |---|---|---|
+| Add a friend | **Friends** → **+ Add** next to their name. They press **Accept** on Home or in Settings | ✅ |
+| Remove a friend | **Friends** → **Remove** → OK. Shared notes between you stop at once | ✅ |
 | Change language, name or year | Change it → **Save** | ✅ |
 | Add, rename or remove a subject | **+**, **✎** or **✕** → **Save** | ⚠️ easy to forget Save |
 | Choose vocab languages | Add them, order with **↑ ↓** → **Save** | ⚠️ "rotation order" is jargon |

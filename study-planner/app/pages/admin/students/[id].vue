@@ -55,6 +55,17 @@ const share = (done: number, total: number) => (total ? `${done} of ${total} (${
         <ul v-else class="list-disc space-y-1 pl-5 text-sm"><li v-for="m in s.memories" :key="m.id">{{ m.content }} <span class="text-slate-500">({{ m.category }})</span></li></ul>
       </section>
       <section class="card space-y-2">
+        <h2 class="text-lg font-bold">Friends and comments</h2>
+        <p class="text-sm text-slate-600">{{ s.friends.length ? `Friends with ${s.friends.join(', ')}.` : 'No friends yet.' }}</p>
+        <p v-if="!s.comments.length" class="text-sm text-slate-500">No comments yet.</p>
+        <ul v-else class="space-y-2 text-sm">
+          <li v-for="c in s.comments" :key="c.id">
+            <span class="text-slate-500">{{ formatTime(c.createdAt) }}, <b>{{ c.author }}</b> on {{ c.topic }} (note of {{ c.owner }})</span>
+            <span class="block break-words whitespace-pre-wrap">{{ c.body }}</span>
+          </li>
+        </ul>
+      </section>
+      <section class="card space-y-2">
         <h2 class="text-lg font-bold">Chats with Levi</h2>
         <AdminChats :profile-id="id" />
         <NuxtLink :to="{ path: '/admin/agents/runs', query: { student: id } }" class="btn btn-soft">All AI runs of {{ s.name }}</NuxtLink>

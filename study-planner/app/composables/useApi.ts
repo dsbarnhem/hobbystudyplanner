@@ -11,6 +11,7 @@ import type {
   TaskKind,
   Topic
 } from '#shared/types/planner'
+import type { NoteDiscussion, SocialOverview } from '#shared/types/social'
 import type { ProposeParams, ProposeResult } from '#shared/utils/engine'
 import type { NoteBlock, NoteDraft } from '#shared/utils/notes'
 import type { UiContext } from '#shared/utils/ui-context'
@@ -275,6 +276,17 @@ export function useApi() {
     patchTopic: (id: number, b: { name?: string; studyNote?: string }) =>
       call<{ topic: Topic }>('PATCH', `/api/topics/${id}`, b),
     deleteTopic: (id: number) => call<{ deletedId: number }>('DELETE', `/api/topics/${id}`),
+
+    getSocial: () => call<SocialOverview>('GET', '/api/social'),
+    requestFriend: (profileId: number) => call<unknown>('POST', '/api/social/friends', { profileId }),
+    acceptFriend: (id: number) => call<unknown>('PATCH', `/api/social/friends/${id}`, {}),
+    removeFriend: (id: number) => call<unknown>('DELETE', `/api/social/friends/${id}`),
+    markMessageSeen: (id: number) => call<unknown>('PATCH', `/api/social/messages/${id}`, {}),
+    shareTopic: (id: number, friendIds: number[]) => call<{ shared: number }>('PUT', `/api/topics/${id}/shares`, { friendIds }),
+    getDiscussion: (topicId: number) => call<NoteDiscussion>('GET', `/api/topics/${topicId}/comments`),
+    addComment: (topicId: number, body: string, parentId?: number) =>
+      call<{ id: number }>('POST', `/api/topics/${topicId}/comments`, { body, ...(parentId ? { parentId } : {}) }),
+    deleteComment: (id: number) => call<unknown>('DELETE', `/api/comments/${id}`),
 
     patchExam: (id: number, b: { title?: string; subject?: string; color?: string }) => mutate<{ applied: number }>('PATCH', `/api/exams/${id}`, b),
     deleteExam: (id: number) => call<{ deletedId: number; deletedItemCount: number }>('DELETE', `/api/exams/${id}`),

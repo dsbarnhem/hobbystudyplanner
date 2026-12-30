@@ -1,7 +1,7 @@
 /**
  * Clears every piece of per-profile client state (planner useState keys + per-profile localStorage).
  * Lives apart from usePlanner so useApi can call it on a 401 without a circular import.
- * Keep the key list in sync with the useState keys in usePlanner.ts and useEarlyDone.ts.
+ * Keep the key list in sync with the useState keys in usePlanner.ts, useEarlyDone.ts and useSocial.ts.
  */
 const LOCAL_KEYS = ['val.checkinDismissedDate', 'val.madeProgressIds', 'val.lastCheckin', 'val.chatSession']
 
@@ -32,6 +32,7 @@ export function usePlannerReset() {
   const planEpoch = useState<number>('planner.planEpoch', () => 0)
   const engineThinking = useState<boolean>('planner.engineThinking', () => false)
   const handBusy = useState<boolean>('planner.handBusy', () => false)
+  const social = useState<unknown>('social.overview', () => null)
 
   return function resetPlannerState() {
     // Bump first so in-flight chat / check-in replies from the old profile are dropped.
@@ -61,6 +62,7 @@ export function usePlannerReset() {
     planOpen.value = false
     engineThinking.value = false
     handBusy.value = false
+    social.value = null
     if (import.meta.client) {
       for (const k of LOCAL_KEYS) {
         try {

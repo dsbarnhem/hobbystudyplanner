@@ -3,6 +3,7 @@ import { localIsoDate } from '#shared/utils/dates'
 import type { ReviewReport } from '~~/server/agent/review'
 import type { AiLimits, UsageReport } from '~~/server/agent/usage'
 import type { AgentRow, AgentVersionRow, RunDetail, RunFilter, RunRow, SentPrompt } from '~~/server/utils/admin-runs'
+import type { ParentMessageRow } from '~~/server/utils/parent-messages'
 import type { AdminStudent, AdminStudentDetail } from '~~/server/utils/admin-students'
 import { ApiError } from '~/composables/useApi'
 
@@ -98,6 +99,9 @@ export function useAdminApi() {
     logout: () => call('POST', 'logout', {}),
     listStudents: () => call<{ students: AdminStudent[] }>('GET', 'students', undefined, { today: localIsoDate() }),
     getStudent: (id: number) => call<AdminStudentDetail>('GET', `students/${id}`, undefined, { today: localIsoDate() }),
+    listMessages: () => call<{ messages: ParentMessageRow[] }>('GET', 'messages'),
+    sendMessage: (profileId: number | null, body: string) => call<{ sent: number }>('POST', 'messages', { profileId, body }),
+    deleteMessage: (id: number) => call('DELETE', `messages/${id}`),
     getAttention: () => call<AdminAttention>('GET', 'attention', undefined, { today: localIsoDate() }),
     getSentPrompts: (feature: string) => call<{ prompts: SentPrompt[] }>('GET', `agents/${encodeURIComponent(feature)}/prompts`),
     getAgents: () => call<{ agents: AgentRow[]; versions: (AgentVersionRow & { feature: string })[] }>('GET', 'agents'),

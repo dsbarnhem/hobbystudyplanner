@@ -8,7 +8,8 @@ const { data: students, error, load } = useAdminLoad(async () => (await listStud
     <h1 class="text-xl font-bold">Students</h1>
     <AdminLoading v-if="!students" :error="error" @retry="load" />
     <p v-else-if="!students.length" class="text-slate-500">No students yet.</p>
-    <div v-else class="grid gap-4 md:grid-cols-2">
+    <AdminMessages v-if="students?.length" :students="students" />
+    <div v-if="students?.length" class="grid gap-4 md:grid-cols-2">
       <section v-for="s in students" :key="s.id" class="card flex flex-col gap-4">
         <div>
           <h2 class="text-lg font-bold">{{ s.name }}</h2>

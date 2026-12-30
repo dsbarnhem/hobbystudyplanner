@@ -140,6 +140,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     </nav>
 
     <CornerAssistant v-if="agentEnabled" />
+    <LeviNewsBubble v-if="profile" />
 
     <!-- The engine is checking a change the kid made: Levi says so, so a slow answer never looks like nothing happened. -->
     <Transition name="levi-pop">

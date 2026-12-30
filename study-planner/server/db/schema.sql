@@ -326,3 +326,55 @@ SELECT DISTINCT s.exam_id, s.topic_id
 FROM study_items s
 WHERE s.exam_id IS NOT NULL AND s.topic_id IS NOT NULL
 ON CONFLICT DO NOTHING;
+
+-- Friends, shared notes and comments. One row per pair of students, whoever asked first.
+CREATE TABLE IF NOT EXISTS friendships (
+  id SERIAL PRIMARY KEY,
+  requester_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  addressee_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  status VARCHAR(8) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (requester_id <> addressee_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair ON friendships (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id));
+
+-- Who may read the note of a topic and comment on it. Only the owner of the topic can change the note.
+CREATE TABLE IF NOT EXISTS topic_shares (
+  topic_id INT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (topic_id, profile_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_topic_shares_profile ON topic_shares (profile_id);
+
+CREATE TABLE IF NOT EXISTS topic_comments (
+  id SERIAL PRIMARY KEY,
+  topic_id INT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  parent_id INT REFERENCES topic_comments(id) ON DELETE CASCADE,
+  body VARCHAR(1000) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_topic_comments_topic ON topic_comments (topic_id, id);
+
+-- When a student last looked at the comments of a note. No row on a note shared with them = never opened, so it is new.
+CREATE TABLE IF NOT EXISTS topic_reads (
+  topic_id INT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (topic_id, profile_id)
+);
+
+-- A message from the parent (admin), told by Levi. One row per student, so it shows who has read it.
+CREATE TABLE IF NOT EXISTS parent_messages (
+  id SERIAL PRIMARY KEY,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  body VARCHAR(300) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  seen_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_parent_messages_profile ON parent_messages (profile_id, id);
