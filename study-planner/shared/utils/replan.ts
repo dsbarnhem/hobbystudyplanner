@@ -389,3 +389,64 @@ export function findOptions(snapshot: ScheduleSnapshot, blocks: Block[] = [], ho
   }
   return { baseline, options }
 }
+
+// ---------- Making room, without options ----------
+
+/** How many other topics may move along to make room for one. */
+const MAX_PUSHED = 3
+
+/** Is everything as good as it was? No day overloaded that was not (or more than it was), no topic out of order or on another subject's day. */
+function isNoWorse(now: Metrics, before: Metrics): boolean {
+  const was = new Map(before.overloadedDays.map((d) => [d.date, d.minutes]))
+  return now.overloadedDays.every((d) => d.minutes <= (was.get(d.date) ?? 0)) && now.outOfOrder <= before.outOfOrder && now.onOtherRevisionDay <= before.onOtherRevisionDay
+}
+
+/**
+ * Gives every topic that is on a blocked day a new one, pushing as few others along as possible. Unlike the options
+ * above it never settles for a worse week: null when there is no such plan. Same days, rules and costs as `findOptions`.
+ */
+export function findRoom(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: ReadonlySet<number> = new Set()): ItemMove[] | null {
+  const p = buildProblem(snapshot, blocks, holdIds)
+  const current: Plan = new Map(p.items.map((i) => [i.id, i.scheduledDate]))
+  const before = measure(p, current)
+  const limit = (day: IsoDate) => Math.max(p.budget(day), before.minutes.get(day) ?? 0)
+  const leaving = p.items.filter((i) => !p.allowed.get(i.id)!.includes(i.scheduledDate))
+  let plan: Plan = new Map([...current, ...leaving.map((i) => [i.id, null] as const)])
+
+  /** Every way to place `item` and push at most `pushes` others along. */
+  function* placements(from: Plan, item: StudyItem, pushes: number, used: readonly number[]): Generator<Plan> {
+    for (const day of p.allowed.get(item.id)!) {
+      if (day === from.get(item.id)) continue
+      const next = new Map(from).set(item.id, day)
+      const others = p.items.filter((o) => o.id !== item.id && next.get(o.id))
+      const there = others.filter((o) => next.get(o.id) === day)
+      const over = there.reduce((sum, o) => sum + o.estMinutes, (p.fixedMinutes.get(day) ?? 0) + item.estMinutes) - limit(day)
+      const wrongOrder = others.filter((o) => o.examId === item.examId && (o.id > item.id ? next.get(o.id)! < day : next.get(o.id)! > day))
+      if (pushes === 0) {
+        if (over <= 0 && wrongOrder.length <= before.metrics.outOfOrder) yield next
+        continue
+      }
+      // A full day needs one topic gone that is big enough; otherwise only the study order can be in the way.
+      const inTheWay = over > 0 ? there.filter((o) => o.estMinutes >= over) : wrongOrder
+      for (const other of inTheWay) if (!used.includes(other.id)) yield* placements(next, other, pushes - 1, [...used, other.id])
+    }
+  }
+
+  for (const item of leaving) {
+    let best: Plan | null = null
+    for (let pushes = 0; !best && pushes <= MAX_PUSHED; pushes++) {
+      let bestCost = Infinity
+      for (const candidate of placements(plan, item, pushes, [item.id])) {
+        if (!isNoWorse(measure(p, candidate).metrics, before.metrics)) continue
+        const c = cost(p, candidate, WEIGHTS.least_change)
+        if (c < bestCost) {
+          best = candidate
+          bestCost = c
+        }
+      }
+    }
+    if (!best) return null
+    plan = best
+  }
+  return p.items.filter((i) => plan.get(i.id) !== i.scheduledDate).map((i) => ({ itemId: i.id, newDate: plan.get(i.id)!, newStatus: 'pending' }))
+}

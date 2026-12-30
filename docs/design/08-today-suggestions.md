@@ -1,6 +1,6 @@
 # 08 Easy home
 
-Status: DESIGN, not built. Updated 30 December 2026. Builds on [02-services.md](02-services.md), [03-scheduling-engine.md](03-scheduling-engine.md) and [07-pages.md](07-pages.md).
+Status: DESIGN. Built so far: the rule in section 5 (step 1), not used by any screen yet. Updated 30 December 2026. Builds on [02-services.md](02-services.md), [03-scheduling-engine.md](03-scheduling-engine.md) and [07-pages.md](07-pages.md).
 
 ## 1. Goal
 
@@ -94,10 +94,11 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
 
 ## 5. The rule: does it still fit?
 
-Code only, no AI. One pure function in `shared/utils/`, using the solver that exists (`findOptions` in `replan.ts`).
+Code only, no AI. `putOff` and `mustsToday` in `shared/utils/put-off.ts`. New days come from `findRoom` in `replan.ts`, next to the solver and with the same days, rules and costs. The solver itself (`findOptions`) always returns its best plan, also a worse one, and called topics a must while there was still room. `findRoom` puts the topic on a day and pushes at most 3 others along, or says there is no way.
 
 ```text
-putOff(snapshot, topicIds) -> { level, moves, lastDay?, problem?: { topics, exam, fullDays } }
+putOff(snapshot, topicIds) -> { level, moves, stays, lastDay, fullDays }
+mustsToday(snapshot)       -> topic ids, most urgent first
 ```
 
 1. Hold everything else that is on today. Block today for all other exam topics, so nothing lands on today by surprise.
@@ -106,8 +107,8 @@ putOff(snapshot, topicIds) -> { level, moves, lastDay?, problem?: { topics, exam
    - every topic has a day before its test;
    - no day goes over its study time that was not over already, and no full day gets fuller;
    - no more topics are out of order or on another subject's revision day. A topic the student added to today themselves does not count: any order is fine.
-4. Does not fit: **`no_room`**, with the topics, test and full days that cause it.
-5. Fits: ask again with the next study day blocked too, for the subject put off. Does not fit: **`last_chance`**. Otherwise **`fits`** or **`fits_others`**.
+4. Does not fit: **`no_room`**, with the topics that stay and the days that are too full.
+5. Fits: would it be a must on its new day? Then **`last_chance`**, with that day (also when another subject moved). Otherwise **`fits`** or **`fits_others`**.
 
 Among plans that fit, take the one that moves the fewest topics, so the week feels stable. Student rules and rest days already count, because the solver respects them. It looks at the room left, never at how often something was postponed.
 
@@ -126,7 +127,9 @@ Among plans that fit, take the one that moves the fewest topics, so the week fee
 
 Musts must stay rare, or the word loses its meaning. When a student has musts on 3 of the last 5 study days, the plan is too full: Levi says that instead and offers to look at it together.
 
-**Speed.** The list shows at once with everything that is known; the check then fills in the musts. It covers only today's few topics. Measure it on a phone with 5 tests; target under half a second. If it is slower, run it on the server as part of `/api/init`, so the groups don't jump.
+**Speed.** Measured on a laptop: about 0.2 seconds with 5 tests and 25 open topics, 0.4 with 40. A phone is slower, so measure there in step 3. If it is too slow, run it on the server as part of `/api/init`, so the groups don't jump.
+
+**Accuracy.** Compared with trying every possible plan for 800 random, very full weeks: it never said something fits when it didn't. With topics of 40 minutes it never called a must too early; with uneven lengths in 12 of 400 weeks, when two topics had to leave the same day.
 
 ## 6. When Levi steps in
 
@@ -143,7 +146,7 @@ After **I can't do this today**, and when something doesn't fit after "Catch me 
 
 - **The topic stays on the list either way.** There is no "leave it out". Removing a topic is only possible on Exams, as now.
 - One short line says that the parent can see missed topics, so they can help. No secret reporting.
-- **The explanation costs 0 AI calls.** Code fills a fixed text with the facts from `problem`, so it is always correct. AI runs only when the student sends a message in the chat.
+- **The explanation costs 0 AI calls.** Code fills a fixed text with the facts from `putOff`, so it is always correct. AI runs only when the student sends a message in the chat.
 - If several topics don't fit, Levi names the test and the number, and suggests the one that comes first.
 - All fixed texts are in `en.json` and `nl.json`, 4 variants per level. No blame, no guilt, no counting. Dutch as a teenager says it: "Tuurlijk! Wiskunde gaat naar donderdag."
 - Levi must know which Home the student sees: update `ui-context` and his `app-help` and `agenda` skills. When he wants to show another day, he sends the student to Calendar.
