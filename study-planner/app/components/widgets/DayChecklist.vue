@@ -11,7 +11,12 @@ const props = defineProps<{
   date?: IsoDate
   subject?: string
   examId?: number
+  /** Easy home decides itself which tasks go together. Empty ones are left out, and exam topics get its own buttons. */
+  sections?: { key: string; title: string; items: StudyItem[] }[]
+  busy?: boolean
 }>()
+const emit = defineEmits<{ notFinished: [] }>()
+defineSlots<{ 'topic-action'?(p: { item: StudyItem }): unknown; under?(p: { item: StudyItem }): unknown }>()
 
 const { t } = useI18n()
 const { snapshot, home, profile, today, toggleDone, updateItem, removeItem, addItem, openTaskBook, hasMadeProgress, resetScreen, didntFinish, notify, onOpenTarget } = usePlanner()
@@ -34,12 +39,18 @@ const KINDS: TaskKind[] = ['homework', 'vocab', 'exam_prep', 'revision']
 const allDayItems = computed(() => (snapshot.value ? visibleItemsOn(focusDate.value, snapshot.value): []))
 const items = computed(() => filterItemsByScope(allDayItems.value, props))
 const groups = computed(() =>
-  KINDS.map((c) => ({
-    kind: c,
-    items: groupBySubject(items.value.filter((i) => i.kind === c)),
-    allowed: true
-  }))
+  props.sections
+    ? props.sections.filter((s) => s.items.length).map((s) => ({ ...s, kind: null, allowed: true }))
+    : KINDS.map((c) => ({
+        key: c as string,
+        title: t(`ui.kind.${c}`),
+        kind: c,
+        items: groupBySubject(items.value.filter((i) => i.kind === c)),
+        allowed: true
+      }))
 )
+/** On easy home a topic moves with its own button; it is changed or deleted on Exams. */
+const hasOwnAction = (item: StudyItem) => !!props.sections && (item.kind === 'exam_prep' || item.kind === 'revision')
 const allEmpty = computed(() => groups.value.every((g) => g.items.length === 0))
 const hasPending = computed(() => focusDate.value === today.value && allDayItems.value.some((i) => i.status === 'pending'))
 
@@ -271,15 +282,15 @@ async function submitAdd() {
     <p v-if="!isScoped && allEmpty" class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500 sm:hidden">{{ t('ui.specialDay.nothingPlanned') }}</p>
 
     <!-- Phone: only the groups with something in them; adding goes through the button at the top. -->
-    <div v-for="g in groups" :key="g.kind" :class="{ 'opacity-50': !g.allowed, 'max-sm:hidden': !g.items.length }">
+    <div v-for="g in groups" :key="g.key" :class="{ 'opacity-50': !g.allowed, 'max-sm:hidden': !g.items.length }">
       <div class="mb-1 flex items-center justify-between gap-2">
-        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ t(`ui.kind.${g.kind}`) }}</h3>
+        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400" :class="{ '!text-sm !normal-case !tracking-normal !text-slate-800 dark:!text-slate-100': sections }">{{ g.title }}</h3>
         <button
-          v-if="g.allowed"
+          v-if="g.allowed && g.kind"
           class="flex size-8 pointer-coarse:size-11 max-sm:hidden items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-600 transition hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-700 dark:text-slate-200"
           type="button"
-          :aria-label="t('ui.checklist.addTo', { section: t(`ui.kind.${g.kind}`) })"
-          :title="t('ui.checklist.addTo', { section: t(`ui.kind.${g.kind}`) })"
+          :aria-label="t('ui.checklist.addTo', { section: g.title })"
+          :title="t('ui.checklist.addTo', { section: g.title })"
           @click="openAddFor(g.kind)"
         >
           +
@@ -354,7 +365,9 @@ async function submitAdd() {
                 📝 {{ notePreviewText(item.notes) }}
               </p>
             </button>
+            <slot v-if="hasOwnAction(item)" name="topic-action" :item="item" />
             <button
+              v-if="!hasOwnAction(item)"
               class="btn btn-soft !min-h-11 !px-3 text-xs"
               type="button"
               :aria-label="t('ui.edit')"
@@ -364,6 +377,7 @@ async function submitAdd() {
               ✎
             </button>
             <button
+              v-if="!hasOwnAction(item)"
               class="btn btn-danger !min-h-11 !px-3 text-xs max-sm:!hidden"
               type="button"
               :aria-label="t('ui.remove')"
@@ -373,11 +387,12 @@ async function submitAdd() {
               ✕
             </button>
           </div>
+          <slot v-if="editingItemId !== item.id" name="under" :item="item" />
         </li>
       </TransitionGroup>
     </div>
 
-    <button v-if="hasPending" class="btn btn-soft w-full" @click="didntFinish()">
+    <button v-if="hasPending" class="btn btn-soft w-full" :disabled="busy" @click="sections ? emit('notFinished') : didntFinish()">
       {{ t('ui.checklist.didntFinish') }}
     </button>
   </section>

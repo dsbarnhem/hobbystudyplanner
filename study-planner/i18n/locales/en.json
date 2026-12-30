@@ -374,7 +374,12 @@
       "pickDay": "Tap a day to see everything on it.",
       "workload": "Workload per day:",
       "taskCount": "{count} tasks",
-      "load": { "green": "0–1 tasks", "yellow": "2 tasks", "orange": "3 tasks", "red": "4+ tasks" },
+      "load": {
+        "green": "0–1 tasks",
+        "yellow": "2 tasks",
+        "orange": "3 tasks",
+        "red": "4+ tasks"
+      },
       "earlier": "Earlier days",
       "later2": "Later days"
     },
@@ -436,7 +441,12 @@
       "italic": "Italic (Ctrl+I)",
       "underline": "Underline (Ctrl+U)",
       "marker": "Marker:",
-      "markerColor": { "yellow": "Yellow marker", "green": "Green marker", "pink": "Pink marker", "blue": "Blue marker" },
+      "markerColor": {
+        "yellow": "Yellow marker",
+        "green": "Green marker",
+        "pink": "Pink marker",
+        "blue": "Blue marker"
+      },
       "noMarker": "No marker",
       "bullets": "Bullet list",
       "numbered": "Numbered list",
@@ -623,6 +633,74 @@
       "allDone": "All done",
       "free": "Free 🎉",
       "exams": "Next exams"
+    },
+    "easy": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "musts": "Today's the day for this",
+      "also": "Let's do these today too",
+      "shallWe": "Shall we do these today?",
+      "notToday": "Not today",
+      "cantToday": "I can't do this today",
+      "lastTomorrow": "Tomorrow is the last day for this",
+      "whyTopic": "Test {day}, no other day left.",
+      "whyRevision": "Test {day}: go over everything once more.",
+      "stillOpen": "Still open from {day}.",
+      "pickTitle": "Pick something else",
+      "nothingToday": "Nothing for a test today. Want to get ahead?",
+      "noExams": "No tests coming up. Got one? Add it and I'll help you plan.",
+      "toExams": "Add a test",
+      "noTopics": "No topics yet",
+      "allDone": "All done 🎉",
+      "topicsLeft": "1 topic left | {count} topics left",
+      "nextUp": "Next up",
+      "addTopic": "Do {topic} today",
+      "showAll": "Show all tests",
+      "showLess": "Show fewer",
+      "undo": "Undo",
+      "undone": "Everything is back where it was.",
+      "tryIt": "OK, I'll try",
+      "talk": "Talk to Levi",
+      "parentSees": "Your parents can see which topics don't work out, so they can help.",
+      "full": "Already full: {days}.",
+      "moreStay": "The same goes for 1 other topic. | The same goes for {count} other topics.",
+      "someMoved": "I found a new day for 1 topic. | I found a new day for {count} topics.",
+      "alsoMoved": "To make room, {subject} moves to {day}. Everything still fits.",
+      "lastDay": "The last good day is {day}.",
+      "longDay": "That's about {hours} hours of work today, OK?",
+      "homeworkMoved": "Homework moves to {day}.",
+      "say": {
+        "fits": {
+          "v1": "Sure! {subject} moves to {day}.",
+          "v2": "No problem, we'll save {subject} for {day}.",
+          "v3": "Fine, we'll do {subject} {day}.",
+          "v4": "OK, {subject} is now planned for {day}."
+        },
+        "last_chance": {
+          "v1": "OK! {subject} moves to {day}, but that's the last good day for it. Deal?",
+          "v2": "Fine, {subject} moves to {day}. After that there's no room left, so let's do it then.",
+          "v3": "Sure, we'll save {subject} for {day}. That really is the last chance, OK?",
+          "v4": "OK, {subject} is now {day}. Keep that one, it's the last day that works."
+        },
+        "many": {
+          "v1": "No worries. I found a new day for {count} topics.",
+          "v2": "Done! {count} topics have a new day.",
+          "v3": "It happens. {count} topics are planned again.",
+          "v4": "All sorted: {count} topics have a new spot."
+        },
+        "add": {
+          "v1": "Nice, {topic} is on today!",
+          "v2": "Good pick! {topic} is on your list.",
+          "v3": "Let's go for {topic} today.",
+          "v4": "{topic} it is. Have fun!"
+        },
+        "no_room": {
+          "v1": "I get it. But {topic} won't fit anywhere else before the test ({day}). Shall we just start and see how far you get? I'll keep it on your list.",
+          "v2": "I'd love to move {topic}, but there's no room left before the test ({day}). Try ten minutes? It stays on your list.",
+          "v3": "Not feeling it, I know. Still, today is the only spot for {topic} before the test ({day}). Start small? It stays on your list.",
+          "v4": "Tough one: {topic} has no other day before the test ({day}). Even a little helps. I'll keep it on your list."
+        }
+      }
     }
   }
 }

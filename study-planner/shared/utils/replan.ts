@@ -112,6 +112,8 @@ interface Problem {
   budget: (date: IsoDate) => number
   /** Minutes on each day that cannot move (homework, next-day prep). */
   fixedMinutes: Map<IsoDate, number>
+  /** Per topic: the topics of the same exam that come after it in study order. */
+  later: Map<number, StudyItem[]>
 }
 
 function buildProblem(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: ReadonlySet<number>): Problem {
@@ -180,7 +182,9 @@ function buildProblem(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: Read
   for (const item of items) {
     for (const d of allowed.get(item.id)!) if (isReservedForOtherExam(d, item.examId, snapshot)) reserved.add(`${d}|${item.id}`)
   }
-  return { snapshot, items, allowed, revision, vocab, fixedOn, currentOn, occupants, reserved, ruleRank, budget, fixedMinutes }
+  const ordered = items.filter((i) => !revision.has(i.id) && !vocab.has(i.id))
+  const later = new Map(ordered.map((a, n) => [a.id, ordered.slice(n + 1).filter((b) => b.examId === a.examId)]))
+  return { snapshot, items, allowed, revision, vocab, fixedOn, currentOn, occupants, reserved, ruleRank, budget, fixedMinutes, later }
 }
 
 function add(m: Map<IsoDate, Occupant[]>, date: IsoDate, o: Occupant): void {
@@ -198,6 +202,16 @@ interface Measured {
   on: Map<IsoDate, Occupant[]>
   /** Subjects per day, for mixing: vocab practice is no subject. */
   subjects: Map<IsoDate, Set<string>>
+}
+
+/** Pairs of topics of one exam that are planned in the wrong order. */
+function countOutOfOrder(p: Problem, plan: Plan): number {
+  let count = 0
+  for (const [id, others] of p.later) {
+    const date = plan.get(id)
+    if (date) for (const o of others) if ((plan.get(o.id) ?? date) < date) count++
+  }
+  return count
 }
 
 function measure(p: Problem, plan: Plan): Measured {
@@ -218,19 +232,11 @@ function measure(p: Problem, plan: Plan): Measured {
     subjectMixing += Math.max(0, set.size - 1)
   }
 
-  let outOfOrder = 0
   let onOtherRevisionDay = 0
-  for (const [n, a] of p.items.entries()) {
+  for (const a of p.items) {
     const da = plan.get(a.id)
     if (!da) continue
     if (companyFor(taskOf(a), on.get(da) ?? []).revisionDay === 'other' || p.reserved.has(`${da}|${a.id}`)) onOtherRevisionDay++
-    if (p.revision.has(a.id) || p.vocab.has(a.id)) continue
-    for (let k = n + 1; k < p.items.length; k++) {
-      const b = p.items[k]!
-      if (b.examId !== a.examId) continue
-      const db = plan.get(b.id)
-      if (db && !p.revision.has(b.id) && !p.vocab.has(b.id) && db < da) outOfOrder++
-    }
   }
 
   let heaviestDay: Metrics['heaviestDay'] = null
@@ -241,13 +247,13 @@ function measure(p: Problem, plan: Plan): Measured {
     if (m > budget) overloadedDays.push({ date, minutes: m, budget })
   }
 
-  return { metrics: { heaviestDay, overloadedDays, subjectMixing, outOfOrder, onOtherRevisionDay }, minutes, on, subjects }
+  return { metrics: { heaviestDay, overloadedDays, subjectMixing, outOfOrder: countOutOfOrder(p, plan), onOtherRevisionDay }, minutes, on, subjects }
 }
 
 const taskOf = (i: StudyItem) => ({ id: i.id, subject: i.subject, topic: i.topicOrSection, kind: i.kind })
 
-function cost(p: Problem, plan: Plan, w: Weights): number {
-  const { metrics, minutes, on, subjects } = measure(p, plan)
+function cost(p: Problem, plan: Plan, w: Weights, measured = measure(p, plan)): number {
+  const { metrics, minutes, on, subjects } = measured
   const oneSubject = oneSubjectPerDay(p.snapshot)
   let total = metrics.outOfOrder * OUT_OF_ORDER
 
@@ -407,46 +413,96 @@ function isNoWorse(now: Metrics, before: Metrics): boolean {
  */
 export function findRoom(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: ReadonlySet<number> = new Set()): ItemMove[] | null {
   const p = buildProblem(snapshot, blocks, holdIds)
-  const current: Plan = new Map(p.items.map((i) => [i.id, i.scheduledDate]))
-  const before = measure(p, current)
+  const before = measure(p, new Map(p.items.map((i) => [i.id, i.scheduledDate])))
   const limit = (day: IsoDate) => Math.max(p.budget(day), before.minutes.get(day) ?? 0)
   const leaving = p.items.filter((i) => !p.allowed.get(i.id)!.includes(i.scheduledDate))
-  let plan: Plan = new Map([...current, ...leaving.map((i) => [i.id, null] as const)])
 
-  /** Every way to place `item` and push at most `pushes` others along. */
-  function* placements(from: Plan, item: StudyItem, pushes: number, used: readonly number[]): Generator<Plan> {
+  // One plan that is changed and changed back while searching: copying it at every step is what makes this slow.
+  const plan: Plan = new Map()
+  const on = new Map<IsoDate, StudyItem[]>()
+  const minutes = new Map(p.fixedMinutes)
+  function place(item: StudyItem, day: IsoDate | null) {
+    const from = plan.get(item.id)
+    if (from) {
+      on.set(from, on.get(from)!.filter((o) => o !== item))
+      minutes.set(from, minutes.get(from)! - item.estMinutes)
+    }
+    plan.set(item.id, day)
+    if (!day) return
+    on.set(day, [...(on.get(day) ?? []), item].sort((a, b) => a.id - b.id))
+    minutes.set(day, (minutes.get(day) ?? 0) + item.estMinutes)
+  }
+  for (const i of p.items) place(i, leaving.includes(i) ? null : i.scheduledDate)
+
+  const sameExam = new Map<number | null, StudyItem[]>()
+  for (const i of p.items) sameExam.set(i.examId, [...(sameExam.get(i.examId) ?? []), i])
+  const overBy = (item: StudyItem, day: IsoDate) => (minutes.get(day) ?? 0) + item.estMinutes - limit(day)
+
+  /**
+   * How many others have to move along at least, per topic, looking only at the minutes. The search skips every chain
+   * that cannot end on a day with room.
+   */
+  function pushesNeeded(): Map<number, number> {
+    const needed = new Map<number, number>()
+    for (let n = 0; n <= MAX_PUSHED; n++) {
+      const found = p.items.filter(
+        (i) =>
+          !needed.has(i.id) &&
+          p.allowed.get(i.id)!.some((day) => {
+            if (day === plan.get(i.id)) return false
+            const over = overBy(i, day)
+            return n === 0 ? over <= 0 : (on.get(day) ?? []).some((o) => o.estMinutes >= over && needed.has(o.id))
+          })
+      )
+      for (const i of found) needed.set(i.id, n)
+    }
+    return needed
+  }
+
+  /** Tries every way to place `item` and push exactly `pushes` others along; `found` sees each finished plan. */
+  function tryPlacements(item: StudyItem, pushes: number, used: readonly number[], needed: Map<number, number>, found: () => void) {
+    const from = plan.get(item.id) ?? null
     for (const day of p.allowed.get(item.id)!) {
-      if (day === from.get(item.id)) continue
-      const next = new Map(from).set(item.id, day)
-      const others = p.items.filter((o) => o.id !== item.id && next.get(o.id))
-      const there = others.filter((o) => next.get(o.id) === day)
-      const over = there.reduce((sum, o) => sum + o.estMinutes, (p.fixedMinutes.get(day) ?? 0) + item.estMinutes) - limit(day)
-      const wrongOrder = others.filter((o) => o.examId === item.examId && (o.id > item.id ? next.get(o.id)! < day : next.get(o.id)! > day))
+      if (day === from) continue
+      const over = overBy(item, day)
+      if (pushes === 0 && over > 0) continue
+      const wrongOrder = sameExam.get(item.examId)!.filter((o) => {
+        const d = o === item ? null : plan.get(o.id)
+        return !!d && (o.id > item.id ? d < day : d > day)
+      })
       if (pushes === 0) {
-        if (over <= 0 && wrongOrder.length <= before.metrics.outOfOrder) yield next
-        continue
+        if (wrongOrder.length > before.metrics.outOfOrder) continue
+        place(item, day)
+        found()
+      } else {
+        // A full day needs one topic gone that is big enough; otherwise only the study order can be in the way.
+        const inTheWay = (over > 0 ? (on.get(day) ?? []).filter((o) => o.estMinutes >= over) : wrongOrder).filter((o) => !used.includes(o.id) && (needed.get(o.id) ?? Infinity) < pushes)
+        if (!inTheWay.length) continue
+        place(item, day)
+        for (const other of inTheWay) tryPlacements(other, pushes - 1, [...used, other.id], needed, found)
       }
-      // A full day needs one topic gone that is big enough; otherwise only the study order can be in the way.
-      const inTheWay = over > 0 ? there.filter((o) => o.estMinutes >= over) : wrongOrder
-      for (const other of inTheWay) if (!used.includes(other.id)) yield* placements(next, other, pushes - 1, [...used, other.id])
+      place(item, from)
     }
   }
 
   for (const item of leaving) {
     let best: Plan | null = null
-    for (let pushes = 0; !best && pushes <= MAX_PUSHED; pushes++) {
+    const needed = pushesNeeded()
+    for (let pushes = needed.get(item.id) ?? Infinity; !best && pushes <= MAX_PUSHED; pushes++) {
       let bestCost = Infinity
-      for (const candidate of placements(plan, item, pushes, [item.id])) {
-        if (!isNoWorse(measure(p, candidate).metrics, before.metrics)) continue
-        const c = cost(p, candidate, WEIGHTS.least_change)
+      tryPlacements(item, pushes, [item.id], needed, () => {
+        if (countOutOfOrder(p, plan) > before.metrics.outOfOrder) return
+        const measured = measure(p, plan)
+        if (!isNoWorse(measured.metrics, before.metrics)) return
+        const c = cost(p, plan, WEIGHTS.least_change, measured)
         if (c < bestCost) {
-          best = candidate
+          best = new Map(plan)
           bestCost = c
         }
-      }
+      })
     }
     if (!best) return null
-    plan = best
+    for (const i of p.items) place(i, (best as Plan).get(i.id) ?? null)
   }
   return p.items.filter((i) => plan.get(i.id) !== i.scheduledDate).map((i) => ({ itemId: i.id, newDate: plan.get(i.id)!, newStatus: 'pending' }))
 }

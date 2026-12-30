@@ -10,7 +10,7 @@ import { isIsoDate } from './dates'
 export const UI_PAGES = ['home', 'calendar', 'exams', 'notes', 'profile'] as const
 export type UiPage = (typeof UI_PAGES)[number]
 
-export const UI_WIDGETS = [...COMPONENT_NAMES, 'UpcomingCard', 'DailyCheckinCard'] as const
+export const UI_WIDGETS = [...COMPONENT_NAMES, 'UpcomingCard', 'EasyTopicPicker', 'DailyCheckinCard'] as const
 export type UiWidget = (typeof UI_WIDGETS)[number]
 
 export const MAX_UI_WIDGETS = 8

@@ -127,7 +127,7 @@ Among plans that fit, take the one that moves the fewest topics, so the week fee
 
 Musts must stay rare, or the word loses its meaning. When a student has musts on 3 of the last 5 study days, the plan is too full: Levi says that instead and offers to look at it together.
 
-**Speed.** Measured on a laptop: about 0.2 seconds with 5 tests and 25 open topics, 0.4 with 40. A phone is slower, so measure there in step 3. If it is too slow, run it on the server as part of `/api/init`, so the groups don't jump.
+**Speed.** In the browser on a laptop: a tap takes about 0.2 seconds on a normal day, saving included, and about 1.5 seconds on an extreme one (16 topics today, 10 tests). The page gives the search the plain plan data (`toRaw`): through Vue's tracking it was about ten times slower. Not measured on a real phone yet. If it is too slow there, run it on the server as part of `/api/init`.
 
 **Accuracy.** Compared with trying every possible plan for 800 random, very full weeks: it never said something fits when it didn't. With topics of 40 minutes it never called a must too early; with uneven lengths in 12 of 400 weeks, when two topics had to leave the same day.
 
@@ -192,7 +192,7 @@ Everything else on easy home saves by itself.
 
 The alert also shows how much of that day's other work was done. "Our planning" is the one to fix in the engine: each case becomes a unit test.
 
-## 9. Trial## 9. Trial
+## 9. Trial
 
 **Switch:** the student ids in `app_config` (key `easy_home`, `{"18": true}`), set from the student's page in admin and read by `/api/init`. Off by default. The student never sees it. Not in `student.settings`, because the engine reads those.
 
@@ -228,7 +228,7 @@ A mood question, "something short" (nearly every topic is 40 minutes), pattern t
 
 1. `putOff` and the musts, with unit tests for the examples and edge cases above.
 2. Switch, `home_choices` table, admin toggle.
-3. Easy home: the three groups, tiles, **+**, **Not today**, answers, Levi's card, Undo, texts in both languages. Reuse the current Home for the rest.
+3. (Built: `EasyHome.vue`, `EasyTopicPicker.vue`, `useEasyHome.ts`, `shared/utils/easy-home.ts`. Topics have no edit or delete button here; that is on Exams.) Easy home: the three groups, tiles, **+**, **Not today**, answers, Levi's card, Undo, texts in both languages. Reuse the current Home for the rest.
 4. `missed_musts`, the daily check and the alert on the admin dashboard. **Before any kid gets easy home.**
 5. Levi's skills and `ui-context`; update docs 02, 04, 05, 06, 07 and the kid manual.
 6. Browser check as Eren, on phone and laptop. All free; paid Levi checks only after asking.

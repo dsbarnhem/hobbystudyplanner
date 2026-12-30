@@ -81,6 +81,8 @@ export function usePlanner() {
   const streak = useState<number>('planner.streak', () => 0)
   const profile = useState<StudentProfile | null>('planner.profile', () => null)
   const agentEnabled = useState<boolean>('planner.agentEnabled', () => Boolean(useRuntimeConfig().public.agentEnabled))
+  /** The admin gave this student the easy home page. */
+  const easyHome = useState<boolean>('planner.easyHome', () => false)
   const today = useState<string>('planner.today', () => '')
   const status = useState<LoadStatus>('planner.status', () => 'idle')
   const loadError = useState<string>('planner.error', () => '')
@@ -352,6 +354,7 @@ export function usePlanner() {
     streak.value = d.streak
     profile.value = d.profile
     if (typeof d.agentEnabled === 'boolean') agentEnabled.value = d.agentEnabled
+    easyHome.value = d.easyHome === true
     today.value = d.snapshot.today
     if (opened) home.value = resolveHome({ type: 'opened' }, initialHome(d.snapshot.today), d.snapshot)
   }
@@ -588,9 +591,12 @@ export function usePlanner() {
   // ----- Mutations -----
   // Plain edits are saved directly. Only exams (new, new date, topics), day types and new commitments use saveChanges.
 
-  /** Saves a plain edit and reloads. False = nothing was saved (the student saw why). */
-  async function saveDirect(fn: () => Promise<unknown>): Promise<boolean> {
-    if (!(await run(fn))) return false
+  /** Saves a plain edit and reloads. False = nothing was saved (the student saw why). `refreshAnyway`: also show the newest plan then. */
+  async function saveDirect(fn: () => Promise<unknown>, refreshAnyway = false): Promise<boolean> {
+    if (!(await run(fn))) {
+      if (refreshAnyway) await refresh()
+      return false
+    }
     await reload()
     return true
   }
@@ -926,6 +932,7 @@ export function usePlanner() {
     streak,
     profile,
     agentEnabled,
+    easyHome,
     today,
     status,
     loadError,
@@ -954,6 +961,7 @@ export function usePlanner() {
     resetAll,
     logout,
     reload,
+    saveDirect,
     switchLocale,
     toggleDone,
     moveItem,
