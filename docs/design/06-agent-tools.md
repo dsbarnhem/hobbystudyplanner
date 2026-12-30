@@ -193,3 +193,9 @@ Stable codes with a plain message and a next step, for example `in_past`, `after
 
 ## 12. Decisions
 **Decided:** "do it anyway" goes through `propose` with `direct: true` (one write path, Levi still never writes); no intent list (evals check tool calls instead); `get_setup` is a tool; `show_screen` is a tool, so a bad screen can be rejected and retried once in the loop; Levi is an action assistant first (section 2).
+
+## ChatGPT connection (test)
+
+`server/mcp/` offers five tools to ChatGPT over MCP: `get_agenda`, `get_exams`, `get_topic_notes` (Levi's own tools), `add_to_note` (checked by `draft_note`, then saved at the end of the note) and `mark_task_done`. Planning stays with the app and Levi. No tool takes a student id.
+
+The address is `/connect/<MCP_TEST_CODE>/mcp`. It is a test: it only opens the profile in `server/mcp/test-access.ts` (made-up data), without a login, and answers 404 when `MCP_TEST_CODE` is not set or shorter than 32 characters. A real student needs an OAuth login first.
