@@ -5,6 +5,11 @@ import type { PreviewMark } from '#shared/utils/proposal-preview'
 import { isVocabSession } from '#shared/utils/workload'
 import type { OpenProposal } from './useApi'
 
+/** Two options at most, the best first. "Option 1" means the same on the page and in the chat. */
+export function shownOptions(options: readonly AgendaOption[]): AgendaOption[] {
+  return [...options].sort((a, b) => Number(b.recommended) - Number(a.recommended)).slice(0, 2)
+}
+
 /** The text of a proposal card. Also what Levi gets back as "the card on screen", so keep it to what is shown. */
 export function useAgendaText() {
   const { t } = useI18n()

@@ -72,6 +72,13 @@
     }
   },
   "ui": {
+    "plan": {
+      "title": "Your new plan",
+      "back": "Look at it later",
+      "see": "See the plan",
+      "waiting": "Your new plan is waiting for you.",
+      "waitingLevi": "Levi has an idea for your plan."
+    },
     "handChange": {
       "title": "Just checking",
       "needsDates": "There is no free room left for this. Pick a date to place it on:"
@@ -304,7 +311,7 @@
         "exam": "📝 Add an exam",
         "examMsg": "I want to add an exam."
       },
-      "changesApplied": "Done! {count} change(s) applied."
+      "planSaved": "Done! Your plan is updated."
     },
     "nav": {
       "home": "Home",

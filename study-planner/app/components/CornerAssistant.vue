@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import type { ProposedChange } from '#shared/types/planner'
-import type { AgendaOption, ProposeParams } from '#shared/utils/engine'
-import { ApiError, type ChatSummary, type CopilotReply, type OpenProposal, type ProposedItem } from '~/composables/useApi'
+import { ApiError, type ChatSummary, type ProposedItem } from '~/composables/useApi'
 
 const { t } = useI18n()
-const { chatSessionId, setChatSession, restoreChat, openChat, home, assistantOpen, openModal, applyAgentReply, requestCheckin, checkinReply, status, today, chatEpoch, resetChat, addItem, updateSubjects, scheduleAgenda, setChatProposal, notify } = usePlanner()
-const { tt, formatDate, errorText } = useUiText()
+const { chatSessionId, setChatSession, restoreChat, openChat, home, assistantOpen, openModal, applyAgentReply, requestCheckin, checkinReply, status, today, chatEpoch, resetChat, addItem, updateSubjects, activeProposal, planOpen, showPlan, answerProposal, proposeFromLevi, chatSpace, notify } = usePlanner()
+const { tt, formatDate } = useUiText()
 const { describeOptions } = useAgendaText()
 const api = useApi()
 const route = useRoute()
@@ -47,15 +45,6 @@ const pendingItem = ref<ProposedItem | null>(null)
 const confirmingItem = ref(false)
 const pendingSubjects = ref<string[] | null>(null)
 const confirmingSubjects = ref(false)
-interface AgendaCard {
-  /** What Levi asked for, kept so it can be proposed again if the agenda changed in the meantime. */
-  request: { changes: ProposedChange[]; params?: ProposeParams }
-  options: AgendaOption[]
-  fingerprint: string
-}
-const agendaCard = shallowRef<AgendaCard | null>(null)
-const confirmingChanges = ref(false)
-const changesError = ref('')
 const logEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLTextAreaElement | null>(null)
 
@@ -169,8 +158,20 @@ watch(checkinReply, (reply) => {
   if (!reply) return
   pendingItem.value = reply.proposedItem ?? null
   pendingSubjects.value = reply.proposedSubjects ?? null
-  if (reply.proposedChanges?.length) void propose({ changes: reply.proposedChanges, params: reply.proposeParams })
+  void proposeFromLevi(reply, true)
   checkinReply.value = null
+})
+
+// The plan on the page and the chat sit side by side, so the student can ask about it. No room for both: the chat steps aside.
+const MIN_PLAN_W = 560
+watchEffect(() => {
+  chatSpace.value = open.value && hydrated.value && !isMobile.value && !maximized.value ? Math.min(Math.max(size.value.w, MIN_W), maxW.value) + MARGIN : 0
+})
+onBeforeUnmount(() => (chatSpace.value = 0))
+watch(planOpen, (shown) => {
+  if (!shown || !open.value) return
+  maximized.value = false
+  if (isMobile.value || vw.value - Math.max(size.value.w, MIN_W) - MARGIN < MIN_PLAN_W) hide()
 })
 
 function hide() {
@@ -257,8 +258,9 @@ async function send(message: string) {
   resetProgress()
   comingSoon.value = false
   const history = [...log.value]
-  const sentCard = agendaCard.value
-  const openProposal = sentCard?.options.length ? describeCard(sentCard) : null
+  // The options on the page go along, so "yes" or "why Monday?" is about those.
+  const sent = activeProposal.value
+  const openProposal = sent?.options.length && !sent.busy ? describeOptions(shownOptions(sent.options)) : null
   const epoch = chatEpoch.value
   const stale = () => epoch !== chatEpoch.value
   confirmingReset.value = false
@@ -276,9 +278,14 @@ async function send(message: string) {
     // The agent only proposes; the app validates and decides what view/widget changes.
     await applyAgentReply(reply)
     if (stale()) return
-    await handleAgendaReply(reply, sentCard)
+    const yes = reply.applyOption && sent && activeProposal.value?.id === sent.id ? sent.options.find((o) => o.id === reply.applyOption!.id) : undefined
+    if (yes) answerProposal({ option: yes })
+    // Another kind of proposal replaces Levi's plan, or a later "yes" would save the old one. A plain answer leaves it,
+    // so the student can ask about it first.
+    else if ((reply.proposedItem || reply.proposedSubjects) && activeProposal.value?.source === 'agent') answerProposal(null)
+    void proposeFromLevi(reply)
     // On a phone the chat covers the page: step aside so the student sees what Levi opened.
-    if ((reply.screen || reply.noteDraft) && isMobile.value && !agendaCard.value && !pendingItem.value && !pendingSubjects.value) {
+    if ((reply.screen || reply.noteDraft || reply.proposedChanges?.length) && isMobile.value && !pendingItem.value && !pendingSubjects.value) {
       hide()
       unread.value = true
     }
@@ -367,12 +374,8 @@ watch(chatEpoch, () => {
   input.value = ''
   pendingItem.value = null
   pendingSubjects.value = null
-  proposeSeq++
-  agendaCard.value = null
-  changesError.value = ''
   confirmingItem.value = false
   confirmingSubjects.value = false
-  confirmingChanges.value = false
 })
 
 async function confirmProposedItem() {
@@ -394,91 +397,6 @@ async function confirmProposedItem() {
     pendingItem.value = null
     notify(t('ui.assistant.itemAdded'))
   }
-}
-
-// ---- Agenda changes: Levi asks, /api/agenda/propose works out the options, the student picks one ----
-let proposeSeq = 0
-
-function describeCard(card: AgendaCard): OpenProposal {
-  return describeOptions(card.options)
-}
-
-async function propose(request: AgendaCard['request']) {
-  const seq = ++proposeSeq
-  const epoch = chatEpoch.value
-  agendaCard.value = null
-  changesError.value = ''
-  try {
-    const res = await api.agendaPropose(request.changes, request.params)
-    if (seq !== proposeSeq || epoch !== chatEpoch.value) return
-    agendaCard.value = { request, options: res.options, fingerprint: res.fingerprint }
-    if (res.assessment.status === 'invalid') changesError.value = errorText(res.assessment.error ?? 'generic', { subject: '' })
-  } catch (e) {
-    reportClientError('caught', e)
-    if (seq !== proposeSeq || epoch !== chatEpoch.value) return
-    const code = e instanceof ApiError ? e.code : 'network'
-    if (code === 'pin_required') return
-    agendaCard.value = { request, options: [], fingerprint: '' }
-    changesError.value = errorText(code)
-  }
-  scrollLog()
-}
-
-/** Saves one option exactly as it was shown. */
-async function applyOption(option: AgendaOption) {
-  const card = agendaCard.value
-  if (!card || confirmingChanges.value) return
-  const epoch = chatEpoch.value
-  confirmingChanges.value = true
-  changesError.value = ''
-  const res = await scheduleAgenda({
-    changes: option.changes,
-    fingerprint: card.fingerprint,
-    ...(card.request.params?.direct ? { direct: true } : {})
-  })
-  if (epoch !== chatEpoch.value) return
-  confirmingChanges.value = false
-  if (agendaCard.value !== card) return
-  if (!('code' in res)) {
-    agendaCard.value = null
-  } else if (res.code === 'agenda_changed') {
-    await propose(card.request)
-    if (agendaCard.value && !changesError.value) changesError.value = errorText('agenda_changed')
-  } else if (res.code !== 'pin_required') {
-    changesError.value = errorText(res.code, { subject: '' })
-  }
-  scrollLog()
-}
-
-watch([agendaCard, changesError, confirmingChanges], ([card, err, busy]) => {
-  if (card) {
-    setChatProposal({ options: card.options, error: err, busy }, { apply: applyOption, dismiss: dismissAgendaCard })
-  } else {
-    setChatProposal(null)
-  }
-})
-onBeforeUnmount(() => setChatProposal(null))
-
-async function handleAgendaReply(reply: CopilotReply, sentCard: AgendaCard | null) {
-  const wanted = reply.applyOption
-  if (wanted && sentCard && agendaCard.value === sentCard) {
-    const option = sentCard.options.find((o) => o.id === wanted.id)
-    if (option) await applyOption(option)
-  }
-  // Another kind of proposal replaces the card, or a later "yes" would save the old one. A plain answer leaves it,
-  // so the student can ask about it first.
-  if (!wanted && (reply.proposedItem || reply.proposedSubjects)) {
-    proposeSeq++
-    agendaCard.value = null
-    changesError.value = ''
-  }
-  if (reply.proposedChanges?.length) await propose({ changes: reply.proposedChanges, params: reply.proposeParams })
-}
-
-function dismissAgendaCard() {
-  if (agendaCard.value?.options.length) api.proposalRejected('edit_plan')
-  agendaCard.value = null
-  changesError.value = ''
 }
 
 async function confirmProposedSubjects() {
@@ -660,17 +578,7 @@ async function confirmProposedSubjects() {
             </div>
           </div>
 
-          <div v-if="agendaCard" class="val-card">
-            <AgendaOptions
-              :options="agendaCard.options"
-              :error="changesError"
-              :busy="confirmingChanges"
-              :disabled="sending"
-              :dismiss-label="t('ui.dismiss')"
-              @apply="applyOption"
-              @dismiss="dismissAgendaCard"
-            />
-          </div>
+          <button v-if="activeProposal && !planOpen" type="button" class="val-chip" @click="showPlan">🗓 {{ t('ui.plan.see') }}</button>
 
           <div v-if="confirmingReset" class="val-card" role="group" aria-labelledby="val-reset-text" @keydown.esc.stop="cancelReset">
             <p id="val-reset-text" class="font-semibold">{{ t('ui.assistant.resetPrompt') }}</p>

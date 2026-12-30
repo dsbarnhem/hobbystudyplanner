@@ -14,8 +14,8 @@ beforeEach(() => resetIds())
 
 describe('a reply only points at a card that exists', () => {
   it('recognises the promise in English and Dutch', () => {
-    for (const t of [PROMISE, 'Have a look at the card!', 'Kijk op het kaartje.', 'Druk op Toepassen.']) expect(promisesCard(t)).toBe(true)
-    for (const t of ['Which topics are on the test?', 'Try flashcards for this.', "Here's Friday!"]) expect(promisesCard(t)).toBe(false)
+    for (const t of [PROMISE, 'Have a look at the card!', 'Kijk op het kaartje.', 'Druk op Toepassen.', 'Have a look at the plan on the page!', 'Kijk naar je nieuwe planning op de pagina.', 'Tap "Yes, do this".']) expect(promisesCard(t)).toBe(true)
+    for (const t of ['Which topics are on the test?', 'Try flashcards for this.', "Here's Friday!", 'I can plan that for Friday.']) expect(promisesCard(t)).toBe(false)
   })
 
   it('asks the model to rewrite it when nothing was proposed', async () => {

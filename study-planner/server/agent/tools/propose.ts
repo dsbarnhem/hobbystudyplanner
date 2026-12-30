@@ -484,7 +484,7 @@ export const proposeChanges = defineTool({
         options,
         ...(unplaced.length ? { unplaced_topics: unplaced, unplaced_note: 'No allowed day before the exam for these topics. Tell the student.' } : {}),
         ...(skipped.length ? { already_in_scope: skipped } : {}),
-        note: 'Shown to the student as a card to review. NOT applied until they press Apply or tell you to go ahead.'
+        note: 'Opens on the page as the new plan to review. NOT applied until they press the button there or tell you to go ahead.'
       },
       proposal: { intent: 'edit_plan', proposedChanges: proposed, ...(hasParams ? { proposeParams: params } : {}) }
     }

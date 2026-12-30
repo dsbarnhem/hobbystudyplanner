@@ -72,6 +72,13 @@
     }
   },
   "ui": {
+    "plan": {
+      "title": "Je nieuwe planning",
+      "back": "Later bekijken",
+      "see": "Bekijk het plan",
+      "waiting": "Je nieuwe planning staat voor je klaar.",
+      "waitingLevi": "Levi heeft een idee voor je planning."
+    },
     "handChange": {
       "title": "Even kijken",
       "needsDates": "Er is geen vrije ruimte meer. Kies een datum om dit op te zetten:"
@@ -304,7 +311,7 @@
         "exam": "📝 Toets toevoegen",
         "examMsg": "Ik wil een toets toevoegen."
       },
-      "changesApplied": "Klaar! {count} wijziging(en) toegepast."
+      "planSaved": "Klaar! Je planning is bijgewerkt."
     },
     "nav": {
       "home": "Vandaag",

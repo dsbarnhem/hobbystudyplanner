@@ -12,7 +12,7 @@ import type {
 } from '#shared/types/planner'
 import { summarizeChange } from '#shared/utils/change-summary'
 import { dateRange } from '#shared/utils/dates'
-import type { AgendaOption, ProposeResult } from '#shared/utils/engine'
+import type { AgendaOption, ProposeParams, ProposeResult } from '#shared/utils/engine'
 import type { ComponentSpec, Screen } from '#shared/ui/components'
 import { pickSilentOption } from '#shared/utils/hand-edit'
 import { defaultDayType } from '#shared/utils/rules'
@@ -27,9 +27,15 @@ import { ApiError, useApi, type CopilotReply, type InitData } from './useApi'
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-/** A proposal held in UI memory (never stored in the DB, 04-components.md). */
+/** Who asked for the changes. Both get the same screen, buttons and saving. */
+export type PlanSource = 'human' | 'agent'
+
+/** A proposal held in UI memory (never stored in the DB, 04-components.md). Shown by PlanScreen. */
 export interface ActiveProposal {
   id: string
+  source: PlanSource
+  /** An answer was given and is being worked out or saved. */
+  busy: boolean
   status: ProposeResult['status']
   options: AgendaOption[]
   error: string
@@ -42,18 +48,12 @@ type ProposalChoice = { option: AgendaOption } | { dates: IsoDate[] } | null
 type DistributiveOmit<T, K extends keyof any> = T extends unknown ? Omit<T, K> : never
 type ChangeBody = DistributiveOmit<ProposedChange, 'summary'>
 
-/** Resolves the open proposal modal. Module level: browser-only, functions cannot live in useState. */
+/** Resolves the open proposal. Module level: browser-only, functions cannot live in useState. */
 let resolveProposal: ((choice: ProposalChoice) => void) | null = null
+let proposalCount = 0
 
 /** The notebooks on screen, the one on top last. Each takes a draft from Levi when the note is in it. */
 const openBooks: ((draft: NoteDraft) => Promise<boolean>)[] = []
-
-export interface ChatProposalState {
-  options: AgendaOption[]
-  error: string
-  busy: boolean
-}
-let chatProposalHandlers: { apply: (option: AgendaOption) => void; dismiss: () => void } | null = null
 
 /**
  * The single place that holds the schedule and the home screen state, and the only place that changes the screen.
@@ -96,27 +96,16 @@ export function usePlanner() {
   const madeProgressIds = useState<number[]>('planner.madeProgressIds', () => [])
   const progressLoaded = useState<boolean>('planner.progressLoaded', () => false)
   const activeProposal = useState<ActiveProposal | null>('planner.activeProposal', () => null)
-  const chatProposal = useState<ChatProposalState | null>('planner.chatProposal', () => null)
+  /** The proposal fills the page. False with a proposal waiting = PlanScreen shows the "See the plan" bar. */
+  const planOpen = useState<boolean>('planner.planOpen', () => false)
+  /** Width the open chat takes on the right (0 = none), so PlanScreen stays clear of it. */
+  const chatSpace = useState<number>('planner.chatSpace', () => 0)
+  /** Bumped when all state is wiped (logout), so a change still under way is dropped. */
+  const planEpoch = useState<number>('planner.planEpoch', () => 0)
   /** A hand-made change is being checked, decided on or saved. New ones are refused, so a double tap cannot add twice. */
   const handBusy = useState<boolean>('planner.handBusy', () => false)
   /** The engine is working out a hand-made change: Levi shows a "let me think" bubble. */
   const engineThinking = useState<boolean>('planner.engineThinking', () => false)
-
-  function setChatProposal(
-    state: ChatProposalState | null,
-    handlers?: { apply: (option: AgendaOption) => void; dismiss: () => void }
-  ) {
-    chatProposal.value = state
-    chatProposalHandlers = state ? (handlers ?? chatProposalHandlers) : null
-  }
-
-  function applyChatProposal(option: AgendaOption) {
-    chatProposalHandlers?.apply(option)
-  }
-
-  function dismissChatProposal() {
-    chatProposalHandlers?.dismiss()
-  }
 
   if (import.meta.client && !checkinDismissedDate.value) {
     try {
@@ -281,6 +270,7 @@ export function usePlanner() {
 
   /** Opens an existing place in the app: its page on the right exam, subject or dates, or the notebook pop-up. */
   async function openPlace(target: OpenTarget) {
+    hidePlan()
     if (target.open === 'task') return openTaskBook(target.taskId, 'day')
     if (target.open === 'topic') return openTopicBook(target.topicId)
     closeModal()
@@ -316,7 +306,6 @@ export function usePlanner() {
   function closeModal() {
     if (activeScreen.value?.layout === 'modal') {
       activeScreen.value = null
-      if (resolveProposal) answerProposal(null)
     }
   }
 
@@ -423,35 +412,46 @@ export function usePlanner() {
     return { ...body, summary } as ProposedChange
   }
 
-  function ask(proposal: Omit<ActiveProposal, 'id'>): Promise<ProposalChoice> {
+  /** Puts a proposal in front of the student and waits for the answer. A newer proposal replaces it (answer: null). */
+  function ask(proposal: Omit<ActiveProposal, 'id' | 'busy'>, show: boolean): Promise<ProposalChoice> {
     resolveProposal?.(null)
-    const id = `p-${Date.now()}`
     return new Promise((resolve) => {
       resolveProposal = resolve
-      activeProposal.value = { id, ...proposal }
-      openModal({ name: 'AgendaOptions', props: { proposalId: id } })
+      activeProposal.value = { id: `p-${++proposalCount}`, busy: false, ...proposal }
+      if (show) showPlan()
     })
   }
 
-  /** Called by AgendaOptions: the picked option, requested dates (NEEDS_DATES), or null for Cancel. */
-  function answerProposal(choice: ProposalChoice) {
-    const resolve = resolveProposal
-    resolveProposal = null
-    activeProposal.value = null
-    if (activeScreen.value?.layout === 'modal' && activeScreen.value.components[0]?.name === 'AgendaOptions') {
-      activeScreen.value = null
-    }
-    resolve?.(choice)
+  function showPlan() {
+    // The student's own change came from this pop-up. Levi's waits behind it: the notebook may hold unsaved text.
+    if (activeProposal.value?.source === 'human') activeScreen.value = null
+    planOpen.value = activeScreen.value?.layout !== 'modal'
   }
 
-  async function exclusive<T>(refused: T, fn: () => Promise<T>): Promise<T> {
-    if (handBusy.value) return refused
-    handBusy.value = true
-    try {
-      return await fn()
-    } finally {
-      handBusy.value = false
-    }
+  /** Back to the page underneath. The proposal keeps waiting. */
+  function hidePlan() {
+    planOpen.value = false
+  }
+
+  /** The picked option, requested dates (NEEDS_DATES), or null when it is off the table. */
+  function answerProposal(choice: ProposalChoice) {
+    const resolve = resolveProposal
+    if (!resolve) return
+    resolveProposal = null
+    if (choice && activeProposal.value) activeProposal.value = { ...activeProposal.value, busy: true }
+    else closePlan()
+    resolve(choice)
+  }
+
+  function closePlan() {
+    activeProposal.value = null
+    planOpen.value = false
+  }
+
+  /** The student says no. */
+  function dismissProposal() {
+    if (activeProposal.value?.source === 'agent') api.proposalRejected('edit_plan')
+    answerProposal(null)
   }
 
   async function refresh() {
@@ -464,69 +464,109 @@ export function usePlanner() {
   }
 
   /**
-   * Saves changes through /api/agenda/propose -> /api/agenda/schedule. Saved straight away when there is nothing to
-   * decide (unless `confirm`); otherwise AgendaOptions opens in the modal layout. False = nothing was saved.
+   * The one way to change the plan, for the student and for Levi: /api/agenda/propose -> PlanScreen -> /api/agenda/schedule.
+   * A student's change is saved straight away when there is nothing to decide (unless `confirm`); Levi's always asks.
+   * False = nothing was saved.
    */
-  function saveChanges(changes: ProposedChange[], date?: IsoDate, title?: string, confirm = false): Promise<boolean> {
-    return exclusive(false, async () => {
-      let error = ''
+  async function saveChanges(
+    changes: ProposedChange[],
+    { title, confirm = false, source = 'human', params, background = false }: {
+      title?: string
+      confirm?: boolean
+      source?: PlanSource
+      params?: ProposeParams
+      /** Nobody asked for it (daily check-in): no page change, only the "See the plan" bar. */
+      background?: boolean
+    } = {}
+  ): Promise<boolean> {
+    if (handBusy.value && (source === 'human' || background)) return false
+    const epoch = planEpoch.value
+    const stale = () => epoch !== planEpoch.value
+    let error = ''
+    let show = !background
+    /** The proposal this call put on screen. Another one may have taken its place by the end. */
+    let mine = ''
+    try {
       for (;;) {
-        engineThinking.value = true
-        const res = await run(() => api.agendaPropose(changes), date).finally(() => {
-          engineThinking.value = false
-        })
-        if (!res) return false
+        handBusy.value = true
+        engineThinking.value = show
+        let res: Awaited<ReturnType<typeof api.agendaPropose>> | null
+        try {
+          res = background ? await api.agendaPropose(changes, params).catch((e) => (reportClientError('caught', e), null)) : await run(() => api.agendaPropose(changes, params))
+        } finally {
+          if (!stale()) engineThinking.value = false
+        }
+        if (!res || stale()) return false
         if (res.status === 'BLOCKED' || (res.status !== 'NEEDS_DATES' && !res.options.length)) {
-          notify(errorText(res.assessment.error ?? 'generic', { subject: '' }))
+          if (!background) notify(errorText(res.assessment.error ?? 'generic', { subject: '' }))
           return false
         }
-        if (res.status === 'NEEDS_DATES') {
-          const choice = await ask({
-            status: 'NEEDS_DATES',
-            options: [],
-            error,
-            title
-          })
-          if (!choice || !('dates' in choice) || !choice.dates.length) return false
-          // Re-run with the chosen date applied to the first add_item/update_item if applicable.
-          const picked = choice.dates[0]!
-          changes = changes.map((c) =>
-            c.op === 'add_item'
-              ? { ...c, item: { ...c.item, date: picked } }
-              : c.op === 'update_item'
-                ? { ...c, patch: { ...c.patch, scheduledDate: picked } }
-                : c
-          )
-          continue
-        }
-        // After `agenda_changed` the student always gets to look again.
-        const silent = error || confirm ? null : pickSilentOption(changes, res)
-        const choice: ProposalChoice = silent
-          ? { option: silent }
-          : await ask({ status: res.status, options: res.options, error, title })
-        if (!choice || !('option' in choice)) return false
-        const { option } = choice
-        try {
-          await api.agendaSchedule({
-            changes: option.changes,
-            fingerprint: res.fingerprint
-          })
-          break
-        } catch (e) {
-          reportClientError('caught', e)
-          const code = e instanceof ApiError ? e.code : 'network'
-          if (code === 'agenda_changed') {
-            await refresh()
-            error = errorText(code)
+        // After an error the student always gets to look again.
+        const silent = error || confirm || source === 'agent' ? null : pickSilentOption(changes, res)
+        let next: 'saved' | 'propose' | 'ask' = 'ask'
+        while (next === 'ask') {
+          let choice: ProposalChoice
+          if (silent) choice = { option: silent }
+          else {
+            handBusy.value = false
+            const answer = ask({ source, status: res.status, options: res.status === 'NEEDS_DATES' ? [] : res.options, error, title }, show)
+            mine = activeProposal.value!.id
+            choice = await answer
+            if (!choice || stale()) return false
+            handBusy.value = true
+            show = true
+          }
+          if ('dates' in choice) {
+            // Again, with the chosen date on the tasks that need one.
+            const picked = choice.dates[0]
+            if (!picked) return false
+            changes = changes.map((c) =>
+              c.op === 'add_item'
+                ? { ...c, item: { ...c.item, date: picked } }
+                : c.op === 'update_item'
+                  ? { ...c, patch: { ...c.patch, scheduledDate: picked } }
+                  : c
+            )
+            next = 'propose'
             continue
           }
-          if (code !== 'pin_required') notify(errorText(code, { subject: '' }))
-          return false
+          try {
+            await api.agendaSchedule({ changes: choice.option.changes, fingerprint: res.fingerprint, ...(params?.direct ? { direct: true } : {}) })
+            next = 'saved'
+          } catch (e) {
+            reportClientError('caught', e)
+            const code = e instanceof ApiError ? e.code : 'network'
+            if (code === 'pin_required' || stale()) return false
+            error = errorText(code, { subject: '' })
+            if (code === 'agenda_changed') {
+              await refresh()
+              next = 'propose'
+            } else if (silent) {
+              notify(error)
+              return false
+            }
+          }
         }
+        if (next === 'saved') break
       }
+      if (stale()) return false
       await refresh()
       return true
-    })
+    } finally {
+      if (!stale()) {
+        handBusy.value = false
+        if (mine && activeProposal.value?.id === mine) closePlan()
+      }
+    }
+  }
+
+  /** Levi's changes: the same road as the student's own. */
+  async function proposeFromLevi(reply: Pick<CopilotReply, 'proposedChanges' | 'proposeParams'>, background = false): Promise<void> {
+    if (!reply.proposedChanges?.length) return
+    const ok = await saveChanges(reply.proposedChanges, { source: 'agent', params: reply.proposeParams, background })
+    if (!ok) return
+    dispatch({ type: 'plan_saved', what: 'plan' })
+    notify(t('ui.assistant.planSaved'))
   }
 
   // ----- Mutations -----
@@ -594,7 +634,7 @@ export function usePlanner() {
         ...(b.description ? { description: b.description } : {}),
         ...(b.notes ? { notes: b.notes } : {})
       }
-      if (!(await saveChanges([change({ op: 'add_item', item })], b.scheduledDate))) return false
+      if (!(await saveChanges([change({ op: 'add_item', item })]))) return false
       dispatch({ type: 'task_changed' })
       return true
     }
@@ -632,7 +672,7 @@ export function usePlanner() {
       return false
     }
     const item = { date: day, subject: exam.subject, kind: 'exam_prep' as const, topicOrSection: topic, examId }
-    if (!(await saveChanges([change({ op: 'add_item', item })], day, `${exam.subject} — ${exam.title}`, true))) return false
+    if (!(await saveChanges([change({ op: 'add_item', item })], { title: `${exam.subject} — ${exam.title}`, confirm: true }))) return false
     dispatch({ type: 'task_changed' })
     return true
   }
@@ -723,7 +763,7 @@ export function usePlanner() {
       if (last?.type === type) last.to = date
       else runs.push({ from: date, to: date, type })
     }
-    if (!(await saveChanges(runs.map((r) => change({ op: 'set_day', startDate: r.from, endDate: r.to, dayType: r.type })), startDate, undefined, true))) return false
+    if (!(await saveChanges(runs.map((r) => change({ op: 'set_day', startDate: r.from, endDate: r.to, dayType: r.type })), { confirm: true }))) return false
     dispatch({ type: 'day_type_changed', date: startDate })
     notify(t('ui.vacation.saved', { count: dateRange(startDate, endDate).length }))
     return true
@@ -735,7 +775,7 @@ export function usePlanner() {
    */
   function moveThroughEngine(items: StudyItem[], date: IsoDate): Promise<boolean> {
     if (items.length > MAX_REQUEST_CHANGES) return saveDirect(() => api.moveTasks(items.map((i) => i.id), date))
-    return saveChanges(items.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: date, ...(i.status === 'spillover' ? { status: 'pending' as const } : {}) } })), date, undefined, true)
+    return saveChanges(items.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: date, ...(i.status === 'spillover' ? { status: 'pending' as const } : {}) } })), { confirm: true })
   }
 
   /** Moves exam prep that still needs a day (overdue, on its exam day, or without room earlier) to `date`. */
@@ -768,9 +808,9 @@ export function usePlanner() {
     return true
   }
 
-  /** Creates a new exam and plans its topics through EngineService.propose -> AgendaOptions modal (02-services.md, 07-pages.md). */
+  /** Creates a new exam and plans its topics through EngineService.propose -> PlanScreen (02-services.md, 07-pages.md). */
   async function addExam(exam: { subject: string; title: string; examDate: IsoDate; color?: string; topics: string[] }): Promise<boolean> {
-    if (!(await saveChanges([change({ op: 'add_exam', exam })], exam.examDate, `${exam.subject} — ${exam.title}`, true))) return false
+    if (!(await saveChanges([change({ op: 'add_exam', exam })], { title: `${exam.subject} — ${exam.title}`, confirm: true }))) return false
     dispatch({ type: 'plan_saved', what: 'exam' })
     return true
   }
@@ -780,7 +820,7 @@ export function usePlanner() {
     if (!Object.keys(patch).length) return true
     if (b.examDate === undefined) return saveDirect(() => api.patchExam(id, patch))
     const exam = snapshot.value?.exams.find((e) => e.id === id)
-    if (!(await saveChanges([change({ op: 'update_exam', examId: id, patch })], b.examDate ?? exam?.examDate, exam ? `${exam.subject} — ${exam.title}` : undefined, true))) return false
+    if (!(await saveChanges([change({ op: 'update_exam', examId: id, patch })], { title: exam ? `${exam.subject} — ${exam.title}` : undefined, confirm: true }))) return false
     dispatch({ type: 'plan_saved', what: 'plan' })
     return true
   }
@@ -788,7 +828,7 @@ export function usePlanner() {
   /** Replaces an exam's unfinished topics (add/rename/reorder/remove) and re-plans through propose -> schedule. */
   async function setExamScope(examId: number, topics: string[]): Promise<boolean> {
     const exam = snapshot.value?.exams.find((e) => e.id === examId)
-    if (!(await saveChanges([change({ op: 'set_exam_scope', examId, topics })], exam?.examDate, exam ? `${exam.subject} — ${exam.title}` : undefined, true))) return false
+    if (!(await saveChanges([change({ op: 'set_exam_scope', examId, topics })], { title: exam ? `${exam.subject} — ${exam.title}` : undefined, confirm: true }))) return false
     dispatch({ type: 'plan_saved', what: 'plan' })
     return true
   }
@@ -838,28 +878,6 @@ export function usePlanner() {
       // profile refresh is best effort
     }
     return { examCount: res.examCount, itemCount: res.itemCount }
-  }
-
-  /** Applies an option from /api/agenda/propose. Returns the raw error code so the caller can react to `agenda_changed`. */
-  async function scheduleAgenda(b: Parameters<typeof api.agendaSchedule>[0]): Promise<{ applied: number } | { code: string }> {
-    let res: { applied: number }
-    try {
-      res = await api.agendaSchedule(b)
-    } catch (e) {
-      reportClientError('caught', e)
-      return { code: e instanceof ApiError ? e.code : 'network' }
-    }
-    try {
-      await reload()
-      const p = await api.getProfile()
-      if (p.profile) profile.value = p.profile
-    } catch (e) {
-      reportClientError('caught', e)
-      // saved already; refreshing is best effort
-    }
-    dispatch({ type: 'plan_saved', what: 'plan' })
-    notify(t('ui.assistant.changesApplied', { count: res.applied }))
-    return res
   }
 
   function removeRule(rule: { id: number }): Promise<boolean> {
@@ -939,12 +957,13 @@ export function usePlanner() {
     updateSubjects,
     saveProfile,
     renameSubject,
-    chatProposal,
-    setChatProposal,
-    applyChatProposal,
-    dismissChatProposal,
-    scheduleAgenda,
     activeProposal,
+    planOpen,
+    chatSpace,
+    showPlan,
+    hidePlan,
+    dismissProposal,
+    proposeFromLevi,
     engineThinking,
     answerProposal,
     removeRule,

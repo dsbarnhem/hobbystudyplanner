@@ -27,12 +27,15 @@ export function usePlannerReset() {
   const chatEpoch = useState<number>('planner.chatEpoch', () => 0)
   const madeProgressIds = useState<number[]>('planner.madeProgressIds', () => [])
   const activeProposal = useState<unknown>('planner.activeProposal', () => null)
-  const chatProposal = useState<unknown>('planner.chatProposal', () => null)
+  const planOpen = useState<boolean>('planner.planOpen', () => false)
+  const planEpoch = useState<number>('planner.planEpoch', () => 0)
+  const engineThinking = useState<boolean>('planner.engineThinking', () => false)
   const handBusy = useState<boolean>('planner.handBusy', () => false)
 
   return function resetPlannerState() {
     // Bump first so in-flight chat / check-in replies from the old profile are dropped.
     chatEpoch.value++
+    planEpoch.value++
     snapshot.value = null
     home.value = null
     screen.value = null
@@ -53,7 +56,8 @@ export function usePlannerReset() {
     checkinDay.value = ''
     madeProgressIds.value = []
     activeProposal.value = null
-    chatProposal.value = null
+    planOpen.value = false
+    engineThinking.value = false
     handBusy.value = false
     if (import.meta.client) {
       for (const k of LOCAL_KEYS) {

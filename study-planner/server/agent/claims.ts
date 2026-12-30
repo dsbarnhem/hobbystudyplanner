@@ -45,10 +45,11 @@ export const DRAFT_READY: Record<Locale, string> = {
   nl: 'Er staat een concept in je aantekening. Tevreden? Druk op Opslaan. Zo niet, maak het ongedaan.'
 }
 
-/** Points at a card or its Apply button. Only true when there is a card: one made this turn, or one still open. */
+/** Points at a card, the plan on the page, or its button. Only true when there is a card: one made this turn, or one still open. */
 export function promisesCard(text: string): boolean {
   return /\b(?:check|see|look at|review|on|bekijk|kijk|zie|op)\b[^.!?]{0,30}\b(?:card|kaart(?:je)?)\b/i.test(text)
     || /\b(?:press|tap|hit|click|druk|tik|klik)\b[^.!?]{0,20}\b(?:apply|toepassen)\b/i.test(text)
+    || /\bplan(?:ning)?\b[^.!?]{0,15}\b(?:on (?:the|your) (?:page|screen)|op (?:de|je|het) (?:pagina|scherm))\b|\b(?:yes, do this|ja, doe dit)\b/i.test(text)
 }
 
 /** After a yes the app saves right after the reply, so "it is done" is too early. */
@@ -68,7 +69,7 @@ export const REWRITE_AS_OFFER =
   'Your message says something was already done. Nothing has happened yet: the student still has to tap the button. Write the message again as an offer ("I can move...", "How about..." / "Ik kan...", "Zal ik..."). Same language, same length. Reply with the message only.'
 
 export const REWRITE_WITHOUT_CARD =
-  'Your message points at a card or an Apply button, but there is no card: no proposal was made. Write the message again without them. If something is missing, ask for it in one short question; if it could not be planned, say why in plain words. Same language. Reply with the message only.'
+  'Your message points at a card, a plan on the page or a button, but there is none: no proposal was made. Write the message again without them. If something is missing, ask for it in one short question; if it could not be planned, say why in plain words. Same language. Reply with the message only.'
 
 /** Shown when there is no card and the model keeps pointing at one. */
 export const NO_CARD: Record<Locale, string> = {

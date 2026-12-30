@@ -72,7 +72,7 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | I want to… | Do this | Kid check |
 |---|---|---|
 | Ask or change anything | Click Levi → type, e.g. "Move maths to Friday" | ✅ |
-| Accept Levi's plan | Pick an option → **Yes, do this** | ✅ |
+| Accept a new plan (yours or Levi's) | It opens on the page: pick an option → **Yes, do this**. Not now? **Look at it later** | ✅ |
 | Start over | **New chat** → **Yes, start fresh** | ✅ |
 | Read an old chat | Clock icon | ⚠️ icon only |
 

@@ -28,7 +28,7 @@ const LEAKS = [
 describe('internal text', () => {
   it.each(LEAKS)('is replaced when the rewrite shows it: %s', async (leak) => {
     const { r } = await levi(move, textTurn('I moved it to Wednesday.'), textTurn(leak))
-    expect(r.reply.replyText).toBe("Here's my suggestion, check it below and tap apply if it looks good!")
+    expect(r.reply.replyText).toBe("Here's my suggestion. Have a look, and tap the button if you like it!")
     expect(r.proposedChanges).toHaveLength(1)
   })
 

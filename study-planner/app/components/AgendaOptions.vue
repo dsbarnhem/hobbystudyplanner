@@ -1,48 +1,22 @@
 <script setup lang="ts">
 import type { IsoDate } from '#shared/types/planner'
-import type { AgendaOption, ProposeResult } from '#shared/utils/engine'
+import type { AgendaOption } from '#shared/utils/engine'
 
-// One component for every engine proposal (04-components.md):
-// - When rendered via a Screen/modal, receives `proposalId` and reads `activeProposal` from usePlanner.
-// - When embedded in CornerAssistant chat, receives `options` directly.
-const props = defineProps<{
-  proposalId?: string
-  options?: AgendaOption[]
-  status?: ProposeResult['status']
-  error?: string
-  busy?: boolean
-  disabled?: boolean
-  dismissLabel?: string
-  title?: string
-}>()
-const emit = defineEmits<{ apply: [option: AgendaOption]; dates: [dates: IsoDate[]]; dismiss: [] }>()
-
+// The options of the open proposal (04-components.md), the same for a change by the student and one by Levi.
 const { t } = useI18n()
-const { today, activeProposal, answerProposal, chatProposal, applyChatProposal, dismissChatProposal } = usePlanner()
+const { today, activeProposal, answerProposal, dismissProposal } = usePlanner()
 const { lineText, warningTexts, shownChanges } = useAgendaText()
 const levi = useLeviExplain()
 
-const fromStore = computed(() =>
-  props.proposalId
-    ? (activeProposal.value?.id === props.proposalId ? activeProposal.value : null)
-    : (!props.options ? activeProposal.value : null)
-)
-const fromChat = computed(() => (!fromStore.value && !props.options && !props.proposalId ? chatProposal.value : null))
-const effectiveOptions = computed(() => fromStore.value?.options ?? fromChat.value?.options ?? props.options ?? [])
-const effectiveStatus = computed(() => fromStore.value?.status ?? props.status ?? 'OPTIONS')
-const effectiveError = computed(() => fromStore.value?.error ?? fromChat.value?.error ?? props.error ?? '')
-const effectiveBusy = computed(() => Boolean(props.busy || fromChat.value?.busy))
-const effectiveTitle = computed(() => fromStore.value?.title ?? props.title)
-const effectiveDismiss = computed(() => props.dismissLabel ?? t('ui.cancel'))
-
-/** Two options at most: the best first. */
-const MAX_OPTIONS = 2
-const sortedOptions = computed(() => [...effectiveOptions.value].sort((a, b) => Number(b.recommended) - Number(a.recommended)).slice(0, MAX_OPTIONS))
+const sortedOptions = computed(() => shownOptions(activeProposal.value?.options ?? []))
+const title = computed(() => activeProposal.value?.title ?? t('ui.assistant.changesTitle'))
+const error = computed(() => activeProposal.value?.error ?? '')
+const busy = computed(() => activeProposal.value?.busy ?? false)
 const selectedId = ref<string | null>(null)
 const pickedDate = ref<IsoDate>('')
 
 watch(
-  effectiveOptions,
+  () => activeProposal.value?.options,
   () => {
     selectedId.value = sortedOptions.value[0]?.id ?? null
   },
@@ -50,8 +24,11 @@ watch(
 )
 const selectedOption = computed(() => sortedOptions.value.find((o) => o.id === selectedId.value) ?? null)
 
-/** Levi's words replace the change lists (on the card shown from the store, where he explains). */
-const explained = (idx: number) => Boolean(fromStore.value && (levi.loading.value || levi.perOption.value[idx] || levi.text.value))
+/** Levi already talks about his own proposals in the chat. The student's own changes he explains here. */
+const byHand = computed(() => activeProposal.value?.source === 'human')
+
+/** Levi's words replace the change lists (for the student's own changes, where he explains). */
+const explained = (idx: number) => Boolean(byHand.value && (levi.loading.value || levi.perOption.value[idx] || levi.text.value))
 
 const SHORT_LINES = 2
 /** What every option does (usually the request itself): shown once above the options, not on each card. */
@@ -67,44 +44,29 @@ const ownLines = (o: AgendaOption) => {
 const shortLines = (o: AgendaOption) => ownLines(o).slice(0, SHORT_LINES)
 const moreCount = (o: AgendaOption) => Math.max(0, ownLines(o).length - SHORT_LINES)
 
-// In the chat Levi already talks about the card; in the modal he explains it here.
 watch(
-  () => (fromStore.value ? fromStore.value.options : null),
+  () => (byHand.value ? activeProposal.value?.options : null),
   (options) => {
-    if (options?.length) void levi.explain([...options].sort((a, b) => Number(b.recommended) - Number(a.recommended)).slice(0, MAX_OPTIONS))
+    if (options?.length) void levi.explain(shownOptions(options))
     else levi.cancel()
   },
   { immediate: true }
 )
 onBeforeUnmount(levi.cancel)
 
-function choose(option: AgendaOption) {
-  if (fromStore.value) answerProposal({ option })
-  else if (fromChat.value) applyChatProposal(option)
-  else emit('apply', option)
-}
-
 function submitDate() {
-  if (!pickedDate.value) return
-  if (fromStore.value) answerProposal({ dates: [pickedDate.value] })
-  else emit('dates', [pickedDate.value])
-}
-
-function dismiss() {
-  if (fromStore.value) answerProposal(null)
-  else if (fromChat.value) dismissChatProposal()
-  else emit('dismiss')
+  if (pickedDate.value) answerProposal({ dates: [pickedDate.value] })
 }
 </script>
 
 <template>
   <div class="@container flex flex-col gap-3" v-bind="uiWidget('AgendaOptions')">
-    <template v-if="effectiveStatus === 'NEEDS_DATES' && !sortedOptions.length">
-      <p class="font-bold">{{ effectiveTitle ?? t('ui.assistant.changesTitle') }}</p>
+    <template v-if="activeProposal?.status === 'NEEDS_DATES'">
+      <p class="font-bold">{{ title }}</p>
       <p class="text-sm text-slate-600 dark:text-slate-300">{{ t('ui.handChange.needsDates') }}</p>
       <div class="flex flex-wrap gap-2">
         <input v-model="pickedDate" type="date" class="input flex-1" :min="today" />
-        <button class="btn btn-primary !min-h-11" type="button" :disabled="effectiveBusy || !pickedDate" @click="submitDate">
+        <button class="btn btn-primary !min-h-11" type="button" :disabled="busy || !pickedDate" @click="submitDate">
           {{ t('ui.save') }}
         </button>
       </div>
@@ -113,7 +75,7 @@ function dismiss() {
     <template v-else-if="sortedOptions.length">
       <div class="grid gap-4">
         <div class="flex min-w-0 flex-col gap-3">
-          <p class="font-bold">{{ sortedOptions.length > 1 ? t('ui.assistant.plan.pick') : (effectiveTitle ?? t('ui.assistant.changesTitle')) }}</p>
+          <p class="font-bold">{{ sortedOptions.length > 1 ? t('ui.assistant.plan.pick') : title }}</p>
           <div v-if="commonLines.length && !explained(0)" class="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
             <p class="font-semibold">{{ t('ui.assistant.plan.allOptions') }}</p>
             <ul class="mt-1 space-y-0.5">
@@ -130,7 +92,7 @@ function dismiss() {
           >
             <div class="mb-1 flex flex-wrap items-center gap-2">
               <span v-if="sortedOptions.length > 1" class="flex min-h-10 items-center gap-2 font-semibold">
-                <input v-model="selectedId" type="radio" name="val-agenda-option" class="size-5 shrink-0" :value="o.id" :disabled="effectiveBusy" />
+                <input v-model="selectedId" type="radio" name="val-agenda-option" class="size-5 shrink-0" :value="o.id" :disabled="busy" />
                 <span>{{ t('ui.assistant.plan.option', { n: idx + 1 }) }}</span>
               </span>
               <span v-if="o.recommended && sortedOptions.length > 1" class="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">
@@ -146,7 +108,7 @@ function dismiss() {
                 ⚠️ {{ t('ui.assistant.plan.check') }}
               </span>
             </div>
-            <div v-if="fromStore && levi.loading.value" class="flex items-center gap-2 pb-1 text-sm text-slate-600 dark:text-slate-300" aria-live="polite">
+            <div v-if="byHand && levi.loading.value" class="flex items-center gap-2 pb-1 text-sm text-slate-600 dark:text-slate-300" aria-live="polite">
               <span class="size-8 shrink-0"><ValMascot mood="thinking" /></span>
               <span class="flex gap-1" aria-hidden="true">
                 <span class="inline-block size-2 rounded-full bg-indigo-500 motion-safe:animate-bounce" />
@@ -154,7 +116,7 @@ function dismiss() {
                 <span class="inline-block size-2 rounded-full bg-indigo-500 motion-safe:animate-bounce [animation-delay:300ms]" />
               </span>
             </div>
-            <div v-else-if="fromStore && (levi.perOption.value[idx] || (idx === 0 && levi.text.value && !levi.perOption.value.length))" class="flex items-start gap-2 pb-1">
+            <div v-else-if="byHand && (levi.perOption.value[idx] || (idx === 0 && levi.text.value && !levi.perOption.value.length))" class="flex items-start gap-2 pb-1">
               <span class="size-8 shrink-0"><ValMascot mood="happy" /></span>
               <p class="whitespace-pre-line text-sm">{{ levi.perOption.value[idx] || levi.text.value }}</p>
             </div>
@@ -168,12 +130,12 @@ function dismiss() {
         </div>
       </div>
       <ExamPlanStrips v-if="selectedOption" :key="selectedOption.id" :changes="selectedOption.changes" />
-      <button v-if="selectedOption" class="btn btn-primary !min-h-11 w-full" type="button" :disabled="effectiveBusy || disabled" @click="choose(selectedOption)">
+      <button v-if="selectedOption" class="btn btn-primary !min-h-11 w-full" type="button" :disabled="busy" @click="answerProposal({ option: selectedOption })">
         {{ t('ui.assistant.plan.apply') }}
       </button>
     </template>
 
-    <p v-if="effectiveError" class="font-medium text-rose-700 dark:text-rose-300" role="alert">{{ effectiveError }}</p>
-    <button class="btn btn-soft !min-h-11 w-full" type="button" :disabled="effectiveBusy" @click="dismiss">{{ effectiveDismiss }}</button>
+    <p v-if="error" class="font-medium text-rose-700 dark:text-rose-300" role="alert">{{ error }}</p>
+    <button class="btn btn-soft !min-h-11 w-full" type="button" :disabled="busy" @click="dismissProposal">{{ t('ui.cancel') }}</button>
   </div>
 </template>

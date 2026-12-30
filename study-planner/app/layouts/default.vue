@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ComponentName } from '#shared/ui/components'
-import AgendaOptions from '~/components/AgendaOptions.vue'
 import ExamManager from '~/components/ExamManager.vue'
 import ProfileCard from '~/components/ProfileCard.vue'
 import RichNoteView from '~/components/RichNoteView.vue'
@@ -10,12 +9,11 @@ import Calendar from '~/components/widgets/Calendar.vue'
 import DayChecklist from '~/components/widgets/DayChecklist.vue'
 import ExamProgressCard from '~/components/widgets/ExamProgressCard.vue'
 
-const MODAL_COMPONENTS: Record<ComponentName, Component> = {
+const MODAL_COMPONENTS: Record<Exclude<ComponentName, 'AgendaOptions'>, Component> = {
   Calendar,
   DayChecklist,
   ExamProgressCard,
   ExamManager,
-  AgendaOptions,
   TaskBookCard,
   RichNoteView,
   SpecialDayCard,
@@ -31,14 +29,31 @@ const NAV_ITEMS = [
 ] as const
 
 const { t } = useI18n()
-const { streak, toast, profile, agentEnabled, activeScreen, closeModal, logout, engineThinking } = usePlanner()
+const { streak, toast, profile, agentEnabled, activeScreen, closeModal, logout, engineThinking, assistantOpen, activeProposal, planOpen, hidePlan, chatSpace } = usePlanner()
 const route = useRoute()
 
 const modalSpec = computed(() => (activeScreen.value?.layout === 'modal' ? activeScreen.value.components[0] ?? null : null))
+const modalComponent = computed(() => (modalSpec.value && modalSpec.value.name !== 'AgendaOptions' ? MODAL_COMPONENTS[modalSpec.value.name] : null))
 // The notebook gets nearly the whole screen: big writing space for kids.
 const wideModal = computed(() => modalSpec.value?.name === 'TaskBookCard')
-// A plan card shows its calendar next to the options.
-const planModal = computed(() => modalSpec.value?.name === 'AgendaOptions')
+
+// A proposal fills the page (PlanScreen); the page underneath stays alive, so a half-filled form is still there after.
+const planShown = computed(() => planOpen.value && activeProposal.value !== null)
+let pageScroll = 0
+watch(planShown, (shown) => {
+  if (shown) pageScroll = window.scrollY
+}, { flush: 'sync' })
+watch(planShown, (shown) => {
+  window.scrollTo({ top: shown ? 0 : pageScroll })
+  // The calendar measures itself, which it cannot do while hidden.
+  if (!shown) window.dispatchEvent(new Event('resize'))
+}, { flush: 'post' })
+watch(() => route.path, hidePlan, { flush: 'sync' })
+
+/** The menu always leads to the page, also to the one under the plan. */
+function onMenu(e: MouseEvent) {
+  if ((e.target as Element).closest('a')) hidePlan()
+}
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && modalSpec.value) closeModal()
@@ -49,7 +64,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <div class="min-h-screen">
-    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
+    <header @click="onMenu" class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
       <div class="mx-auto flex max-w-[92rem] items-center gap-3 px-4 py-2">
         <NuxtLink to="/" class="text-lg font-extrabold tracking-tight text-indigo-600 dark:text-indigo-300">{{ profile && route.path === '/' ? t('ui.hi', { name: profile.name }) : t('ui.appName') }}</NuxtLink>
         <div class="ml-auto flex items-center gap-2">
@@ -93,14 +108,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     </header>
 
     <!-- Wide, but ends before the Levi button in the bottom-right corner. -->
-    <main class="mx-auto max-w-[92rem] px-4 py-4 pb-36 sm:pb-28">
-      <slot />
-    </main>
+    <div :style="planShown && chatSpace ? { paddingRight: `${chatSpace}px` } : undefined">
+      <main class="mx-auto max-w-[92rem] px-4 py-4 pb-36 sm:pb-28">
+        <!-- Kept while it waits, so Levi does not have to explain the options again. -->
+        <PlanScreen v-if="activeProposal" v-show="planShown" />
+        <div v-show="!planShown">
+          <PlanWaitingBar v-if="activeProposal" class="mb-4" />
+          <slot />
+        </div>
+      </main>
+    </div>
 
     <!-- Bottom navigation bar (phone-first) -->
     <nav
       class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden dark:border-slate-700 dark:bg-slate-900/95"
       aria-label="Mobile navigation"
+      @click="onMenu"
     >
       <div class="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 py-1.5">
         <NuxtLink
@@ -122,7 +145,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <Transition name="levi-pop">
       <div
         v-if="engineThinking"
-        class="fixed bottom-24 right-3 z-40 flex max-w-[min(22rem,92vw)] items-end gap-2 sm:bottom-6 sm:right-6"
+        class="fixed bottom-24 z-40 flex max-w-[min(22rem,92vw)] items-end gap-2 sm:bottom-6"
+        :class="assistantOpen ? 'left-3 sm:left-6' : 'right-3 sm:right-6'"
         role="status"
         aria-live="polite"
       >
@@ -143,13 +167,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
     <!-- Unified modal layout (05-layouts.md, 07-pages.md): works over any page -->
     <div
-      v-if="modalSpec"
+      v-if="modalSpec && modalComponent"
       class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-2 backdrop-blur-xs sm:items-center sm:p-4"
       @click.self="closeModal()"
     >
       <div
         class="relative w-full overflow-y-auto rounded-3xl bg-white p-4 pt-14 shadow-2xl sm:p-6 sm:pt-14 dark:bg-slate-900"
-        :class="wideModal ? 'max-h-[96vh] min-h-[85vh] max-w-7xl' : planModal ? 'max-h-[94vh] max-w-7xl' : 'max-h-[90vh] max-w-2xl'"
+        :class="wideModal ? 'max-h-[96vh] min-h-[85vh] max-w-7xl' : 'max-h-[90vh] max-w-2xl'"
         role="dialog"
         aria-modal="true"
       >
@@ -162,7 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           ✕
         </button>
         <div class="modal-body">
-          <component :is="MODAL_COMPONENTS[modalSpec.name]" v-bind="modalSpec.props" />
+          <component :is="modalComponent" v-bind="modalSpec.props" />
         </div>
       </div>
     </div>

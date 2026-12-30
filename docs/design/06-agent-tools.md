@@ -125,7 +125,7 @@ No `minutes` field exists anywhere. The student does not set minutes.
   reason?: string, hint?: string            // NEEDS_DATES / BLOCKED
 }
 ```
-- **A card is attached automatically.** The app shows the options as `AgendaOptions` on its own, so Levi never describes or draws them. Levi's reply says which option it recommends and why in a sentence, in the student's language.
+- **A card is attached automatically.** The app shows the options as `AgendaOptions` on the page (`PlanScreen`) on its own, so Levi never describes or draws them. Levi's reply says which option it recommends and why in a sentence, in the student's language.
 - **`NEEDS_DATES`:** Levi asks for the dates in one short question.
 - **`BLOCKED`:** Levi says why in plain words and what would help.
 - **Never claim it is done.** Nothing is saved until the student says yes.

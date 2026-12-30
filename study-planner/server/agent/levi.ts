@@ -88,8 +88,8 @@ const FALLBACK_TEXT: Record<Locale, { unavailable: string; busy: string; confuse
 }
 
 const DEFAULT_PROPOSAL_REPLY: Record<Locale, string> = {
-  en: "Here's my suggestion, check it below and tap apply if it looks good!",
-  nl: 'Dit is mijn voorstel, kijk er hieronder even naar en tik op toepassen als het goed is!'
+  en: "Here's my suggestion. Have a look, and tap the button if you like it!",
+  nl: 'Dit is mijn voorstel. Kijk er even naar en tik op de knop als je het goed vindt!'
 }
 
 /** Pure read-only tools: identical calls within one turn are answered from the harness cache. */
