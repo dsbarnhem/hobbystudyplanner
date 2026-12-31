@@ -27,6 +27,10 @@ export interface CalendarDayOverride {
   dayType: DayType
   session: StudySession
   remark?: string
+  /** Minutes on top of the normal length, after the student said yes to a longer day. */
+  extraMinutes?: number
+  /** The student said there is no homework from this school day. */
+  noHomework?: boolean
 }
 
 export interface Topic {
@@ -214,7 +218,7 @@ export type ProposedChange =
   | { op: 'update_exam'; summary: string; examId: number; patch: { title?: string; subject?: string; examDate?: IsoDate; color?: string } }
   | { op: 'set_exam_scope'; summary: string; examId: number; topics: string[] }
   | { op: 'delete_exam'; summary: string; examId: number }
-  | { op: 'set_day'; summary: string; startDate: IsoDate; endDate: IsoDate; dayType?: DayType; session?: StudySession; remark?: string }
+  | { op: 'set_day'; summary: string; startDate: IsoDate; endDate: IsoDate; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean }
   | { op: 'rename_subject'; summary: string; from: string; to: string }
   | { op: 'add_commitment'; summary: string; commitment: { name: string; minutes: number; weekday: number | null; date: IsoDate | null } }
   | { op: 'delete_commitment'; summary: string; commitmentId: number }

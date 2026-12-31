@@ -71,6 +71,7 @@ export function fromSnapshot(s: ScheduleSnapshot): Input {
     busy,
     homework: homeworkPerSchoolDay(s, dayTypes, settings.homeworkMinutes),
     vocab,
+    noHomework: s.overrides.filter((o) => o.noHomework).map((o) => o.date),
     limits,
     longerDays,
     numbers: {

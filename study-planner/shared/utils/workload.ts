@@ -1,6 +1,6 @@
 import type { IsoDate, ScheduleSnapshot, StudentSettings, StudyItem, StudySession, TaskKind } from '../types/planner'
 import { addDays, weekday } from './dates'
-import { effectiveDayType, effectiveSession } from './rules'
+import { effectiveDayType, effectiveSession, findOverride } from './rules'
 
 // Workload in minutes and study sessions (01-data-model.md & 03-scheduling-engine.md).
 
@@ -93,7 +93,10 @@ export function isRevisionDay(date: IsoDate, snapshot: ScheduleSnapshot): boolea
   return snapshot.exams.some((e) => e.examDate > snapshot.today && addDays(e.examDate, -1) === date)
 }
 
-/** Session length in minutes before subtracting commitments. Rest days have 0. */
+/**
+ * Session length in minutes before subtracting commitments. Rest days have 0. Extra minutes the student said yes to count on top
+ * of the normal length. With `sessionOverride` 'normal' it is the length without anything extra.
+ */
 export function daySessionMinutes(
   date: IsoDate,
   snapshot: ScheduleSnapshot,
@@ -103,10 +106,14 @@ export function daySessionMinutes(
   if (dayType === 'rest') return 0
   const s = resolveSettings(snapshot.settings)
   const session = sessionOverride ?? effectiveSession(date, snapshot.overrides)
-  if (session === 'max') return s.maxSessionMinutes
-  if (session === 'extended') return s.extendedSessionMinutes
-  if (isRevisionDay(date, snapshot)) return Math.max(s.revisionDayMinutes, dayType === 'school' ? s.schoolSessionMinutes : s.weekendSessionMinutes)
-  return dayType === 'school' ? s.schoolSessionMinutes : s.weekendSessionMinutes
+  const own = dayType === 'school' ? s.schoolSessionMinutes : s.weekendSessionMinutes
+  const normal = isRevisionDay(date, snapshot) ? Math.max(s.revisionDayMinutes, own) : own
+  if (sessionOverride === 'normal') return normal
+  const withExtra = normal + (findOverride(date, snapshot.overrides)?.extraMinutes ?? 0)
+  if (session === 'max') return Math.max(s.maxSessionMinutes, withExtra)
+  // Without extra minutes this stays exactly the student's own setting.
+  if (session === 'extended') return withExtra > normal ? Math.max(s.extendedSessionMinutes, withExtra) : s.extendedSessionMinutes
+  return withExtra
 }
 
 /**

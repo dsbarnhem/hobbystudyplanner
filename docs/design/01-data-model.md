@@ -75,6 +75,8 @@ PK (profile_id, date). Stored only when a date differs from the default.
 | type | `school` / `weekend` / `vacation` / `rest`. Default by weekday. `rest` = no studying (replaces `max_slots = 0`). |
 | session | `normal` (default), `extended` or `max`. The study time of the day is derived from it, see 2.2. Set only when the engine or the student lifts that day above normal. |
 | remark | "Christmas break", "Grandma's birthday" |
+| extra_minutes | Minutes on top of the normal length (0 to 240), after the student said yes to a longer day. Used by the new engine, and counted by the old one. Ends when the day becomes a rest day or a normal session again. |
+| no_homework | "Skip for today" on the homework card: no homework from this school day, on every device. The new engine then gives its room back. |
 
 Public holidays (25 Dec, 26 Dec, 1 Jan) are `rest` unless the student changes that date.
 

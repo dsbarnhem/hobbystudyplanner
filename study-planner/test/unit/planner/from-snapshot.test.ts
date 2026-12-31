@@ -60,6 +60,17 @@ describe('room on a day', () => {
     }
   })
 
+  it('no homework today gives its room back, until homework is added after all', () => {
+    const overrides = [dayOverride({ date: TODAY, noHomework: true })]
+    expect(plan({ overrides }).days.slice(0, 2).map((d) => d.homework)).toEqual([0, 80])
+    expect(dayOf({ overrides, items: [homework()] }, TODAY).homework).toBe(80)
+  })
+
+  it('extra minutes the student said yes to, also above 240 on an exception day', () => {
+    expect(dayOf({ overrides: [dayOverride({ date: TODAY, extraMinutes: 40 })] }, TODAY).study).toBe(170)
+    expect(dayOf({ overrides: [dayOverride({ date: TODAY, extraMinutes: 190 })] }, TODAY).study).toBe(320)
+  })
+
   it('activities, weekly and once', () => {
     const commitments = [{ id: 1, name: 'Hockey', minutes: 60, weekday: 3, date: null }, { id: 2, name: 'Match', minutes: 90, weekday: null, date: '2026-12-19' }]
     expect(plan({ commitments }).days.map((d) => d.busy)).toEqual([0, 0, 60, 0, 0, 90, 0])

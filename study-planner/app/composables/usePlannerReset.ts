@@ -3,7 +3,7 @@
  * Lives apart from usePlanner so useApi can call it on a 401 without a circular import.
  * Keep the key list in sync with the useState keys in usePlanner.ts, useEarlyDone.ts and useSocial.ts.
  */
-const LOCAL_KEYS = ['val.checkinDismissedDate', 'val.madeProgressIds', 'val.lastCheckin', 'val.chatSession']
+const LOCAL_KEYS = ['val.madeProgressIds', 'val.lastCheckin', 'val.chatSession']
 
 export function usePlannerReset() {
   const snapshot = useState<unknown>('planner.snapshot', () => null)
@@ -19,7 +19,6 @@ export function usePlannerReset() {
   const loadError = useState<string>('planner.error', () => '')
   const toast = useState<unknown>('planner.toast', () => null)
   const assistantOpen = useState<boolean>('planner.assistantOpen', () => false)
-  const checkinDismissedDate = useState<string>('planner.checkinDismissed', () => '')
   const chatLog = useState<unknown[]>('planner.chatLog', () => [])
   const chatSessionId = useState<string | null>('planner.chatSessionId', () => null)
   const checkinReply = useState<unknown>('planner.checkinReply', () => null)
@@ -52,7 +51,6 @@ export function usePlannerReset() {
     loadError.value = ''
     toast.value = null
     assistantOpen.value = false
-    checkinDismissedDate.value = ''
     chatLog.value = []
     chatSessionId.value = null
     checkinReply.value = null

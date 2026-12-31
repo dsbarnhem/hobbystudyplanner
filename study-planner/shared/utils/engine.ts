@@ -414,7 +414,7 @@ export function fingerprint(snapshot: ScheduleSnapshot): string {
     snapshot.today,
     byId(snapshot.items).map((i) => [i.id, i.scheduledDate, i.subject, i.kind, i.language ?? null, i.topicOrSection, i.status, i.examId, i.estMinutes]),
     byId(snapshot.exams).map((e) => [e.id, e.subject, e.title, e.examDate]),
-    [...snapshot.overrides].sort((a, b) => a.date.localeCompare(b.date)).map((o) => [o.date, o.dayType, o.session]),
+    [...snapshot.overrides].sort((a, b) => a.date.localeCompare(b.date)).map((o) => [o.date, o.dayType, o.session, o.extraMinutes ?? 0]),
     byId(snapshot.commitments ?? []).map((c) => [c.id, c.name, c.minutes, c.weekday, c.date]),
     byId(snapshot.rules ?? []).map((r) => [r.id, r.action, r.condition, r.remark]),
     Object.keys(settings).sort().map((k) => [k, settings[k as keyof typeof settings]]),

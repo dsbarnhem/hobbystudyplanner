@@ -277,6 +277,7 @@ export function useApi() {
 
     setDayRemark: (startDate: IsoDate, endDate: IsoDate, remark: string) =>
       mutate<{ applied: number }>('PATCH', '/api/calendar/days', { startDate, endDate, remark }),
+    setNoHomework: () => mutate<{ applied: number }>('POST', '/api/calendar/no-homework'),
     deleteCommitment: (id: number) => call<{ deletedId: number }>('DELETE', `/api/calendar/commitments/${id}`, undefined, { today: localIsoDate() }),
     deleteRule: (id: number) => call<{ deletedId: number }>('DELETE', `/api/calendar/rules/${id}`, undefined, { today: localIsoDate() }),
 

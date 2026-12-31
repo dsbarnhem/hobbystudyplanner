@@ -211,7 +211,7 @@ export type ChangeStep =
   | { kind: 'update_exam'; exam: Exam; subjectChanged: boolean }
   | { kind: 'set_exam_scope'; examId: number; subject: string; items: Array<{ date: IsoDate; kind: TaskKind; topicOrSection: string; estMinutes: number }> }
   | { kind: 'delete_exam'; id: number }
-  | { kind: 'set_day'; dates: IsoDate[]; dayType?: DayType; session?: StudySession; remark?: string }
+  | { kind: 'set_day'; dates: IsoDate[]; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean }
   | { kind: 'rename_subject'; from: string; to: string; subjects?: string[] }
   | { kind: 'add_commitment'; commitment: { name: string; minutes: number; weekday: number | null; date: IsoDate | null } }
   | { kind: 'delete_commitment'; id: number }
@@ -437,7 +437,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
     }
 
     case 'set_day': {
-      if (change.dayType === undefined && change.session === undefined && change.remark === undefined) return bad('nothing_to_update')
+      if (change.dayType === undefined && change.session === undefined && change.remark === undefined && change.noHomework === undefined) return bad('nothing_to_update')
       if (change.endDate < change.startDate) return bad('invalid_range')
       const dates = dateRange(change.startDate, change.endDate)
       if (dates.length > MAX_DAY_RANGE) return bad('range_too_long')
@@ -451,19 +451,24 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
         const existing = findOverride(date, snapshot.overrides)
         const nextDayType = change.dayType ?? existing?.dayType ?? defaultDayType(date)
         const nextSession: StudySession = nextDayType === 'rest' ? 'normal' : (change.session ?? existing?.session ?? 'normal')
+        // Back to a normal day or a rest day also ends the extra minutes.
+        const extra = nextDayType === 'rest' || change.session === 'normal' ? 0 : existing?.extraMinutes
+        const noHomework = change.noHomework ?? existing?.noHomework
         const nextRemark = change.remark !== undefined ? change.remark : existing?.remark
         overrides.push({
           date,
           dayType: nextDayType,
           session: nextSession,
-          ...(nextRemark ? { remark: nextRemark } : {})
+          ...(nextRemark ? { remark: nextRemark } : {}),
+          ...(extra ? { extraMinutes: extra } : {}),
+          ...(noHomework ? { noHomework } : {})
         })
       }
       overrides.sort((a, b) => a.date.localeCompare(b.date))
       return {
         ok: true,
         snapshot: { ...snapshot, overrides },
-        step: { kind: 'set_day', dates, dayType: change.dayType, session: change.session, remark: change.remark }
+        step: { kind: 'set_day', dates, dayType: change.dayType, session: change.session, remark: change.remark, noHomework: change.noHomework }
       }
     }
 

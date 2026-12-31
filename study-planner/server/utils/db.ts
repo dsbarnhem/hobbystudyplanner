@@ -35,7 +35,9 @@ export const mapDay = (r: Row): CalendarDayOverride => ({
   date: r.date as IsoDate,
   dayType: r.day_type as DayType,
   session: (r.session ?? 'normal') as StudySession,
-  ...(r.remark ? { remark: r.remark } : {})
+  ...(r.remark ? { remark: r.remark } : {}),
+  ...(r.extra_minutes ? { extraMinutes: Number(r.extra_minutes) } : {}),
+  ...(r.no_homework ? { noHomework: true } : {})
 })
 
 export const mapTopic = (r: Row): Topic => ({
@@ -110,7 +112,7 @@ export const mapProfile = (r: Row): StudentProfile => {
 export async function loadSnapshot(profileId: number, today: IsoDate): Promise<ScheduleSnapshot> {
   const sql = useDb()
   const [days, exams, topics, items, profileRows, commitments, rules] = await Promise.all([
-    sql`SELECT date::text AS date, day_type, session, remark FROM calendar_days WHERE profile_id = ${profileId} ORDER BY date`,
+    sql`SELECT date::text AS date, day_type, session, remark, extra_minutes, no_homework FROM calendar_days WHERE profile_id = ${profileId} ORDER BY date`,
     sql`SELECT id, subject, title, exam_date::text AS exam_date, color FROM exams WHERE profile_id = ${profileId} ORDER BY exam_date, id`,
     sql`SELECT id, subject, name, study_note FROM topics WHERE profile_id = ${profileId} ORDER BY subject, name`,
     sql`SELECT id, scheduled_date::text AS scheduled_date, subject, kind, language, topic_or_section, topic_id, status, exam_id, description, notes, est_minutes

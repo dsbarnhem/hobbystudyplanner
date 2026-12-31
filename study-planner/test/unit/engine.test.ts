@@ -280,6 +280,7 @@ describe('fingerprint', () => {
     ['kind', (x: ScheduleSnapshot) => { x.items[0]!.kind = 'homework' }],
     ['exam date', (x: ScheduleSnapshot) => { x.exams = [{ ...ex, examDate: '2026-12-22' }] }],
     ['day override', (x: ScheduleSnapshot) => { x.overrides.push({ date: TODAY, dayType: 'vacation', session: 'normal' }) }],
+    ['extra minutes', (x: ScheduleSnapshot) => { x.overrides.push({ date: TODAY, dayType: 'school', session: 'normal', extraMinutes: 40 }) }],
     ['commitment', (x: ScheduleSnapshot) => { x.commitments = [{ id: 1, name: 'Swim', minutes: 60, weekday: 2, date: null }] }],
     ['rules', (x: ScheduleSnapshot) => { x.rules = [] }],
     ['settings', (x: ScheduleSnapshot) => { x.settings = { schoolSessionMinutes: 100 } }],

@@ -32,6 +32,8 @@ export async function getSetup(profileId: number, today: IsoDate): Promise<Servi
 // These never push a task off its day, so they are saved directly. A day type, session or new commitment goes through the engine.
 export const setDayRemark = (profileId: number, today: IsoDate, startDate: IsoDate, endDate: IsoDate, remark: string) =>
   saveDirect(profileId, today, [{ op: 'set_day', startDate, endDate, remark }])
+export const setNoHomework = (profileId: number, today: IsoDate) =>
+  saveDirect(profileId, today, [{ op: 'set_day', startDate: today, endDate: today, noHomework: true }])
 export const removeCommitment = (profileId: number, today: IsoDate, commitmentId: number) =>
   saveDirect(profileId, today, [{ op: 'delete_commitment', commitmentId }])
 export const removeRule = (profileId: number, today: IsoDate, ruleId: number) =>

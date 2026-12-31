@@ -1,6 +1,6 @@
 # 10 Replacing the app's engine
 
-Status: step 1 is done, the app doesn't use the new engine yet. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
+Status: steps 1 and 2 are done. The app doesn't use the new engine yet. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
 
 ## 1. Goal
 
@@ -61,12 +61,14 @@ One engine decides everything: Levi, easy home, the normal home, Calendar, Exams
 | `changes.ts` | Calculation 7: Not today and + |
 | `from-snapshot.ts` | The translation of the app's data, and `brokenRules` |
 
-Tests and scenarios are in `test/unit/planner/`. "No homework today" follows in step 2, because the app doesn't store it yet.
+Tests and scenarios are in `test/unit/planner/`. "No homework today" came with step 2.
 
-### Step 2: database
+### Step 2: database (done)
 - Add `extra_minutes` and `no_homework` to `calendar_days`. Both only add something, so the live app keeps working.
 - The old engine counts `extra_minutes` too, so switching back is safe.
-- **One migrate, after your yes.** It also creates `missed_musts`, which easy home step 4 still needs.
+- "Skip for today" on the homework card saves `no_homework`, so the card is also gone on the student's other devices. Homework that is added later still counts.
+- The extra minutes end when a day becomes a rest day or a normal day again. Nothing writes them until step 5.
+- The migrates ran on 31 December 2026, `missed_musts` first. All existing data stayed the same.
 
 **Done when:** the migrate has run and Eren's tasks are the same as before.
 
@@ -83,6 +85,7 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" follows in 
 ### Step 5: everything that asks for a plan
 - New exam, new topics, another exam date, sports, a day off and catch up go through the new engine inside `propose`.
 - The plan screen shows at most 2 choices: the plan in normal time and, only when that doesn't fit, the plan with longer days. An exception day is always shown as such.
+- A waiting plan also becomes out of date when `no_homework` changes: add it to `fingerprint`. The old engine doesn't use it.
 - Dragging a task by hand still does exactly what the student asks.
 
 **Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren.

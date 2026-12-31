@@ -45,6 +45,10 @@ ALTER TABLE calendar_days ADD CONSTRAINT calendar_days_day_type_check CHECK (day
 ALTER TABLE calendar_days DROP CONSTRAINT IF EXISTS calendar_days_session_check;
 ALTER TABLE calendar_days ADD CONSTRAINT calendar_days_session_check CHECK (session IN ('normal', 'extended', 'max'));
 ALTER TABLE calendar_days DROP COLUMN IF EXISTS max_slots;
+-- Minutes on top of the normal length, after the student said yes to a longer day.
+ALTER TABLE calendar_days ADD COLUMN IF NOT EXISTS extra_minutes INT NOT NULL DEFAULT 0 CHECK (extra_minutes BETWEEN 0 AND 240);
+-- The student said there is no homework from this school day.
+ALTER TABLE calendar_days ADD COLUMN IF NOT EXISTS no_homework BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS exams (
   id SERIAL PRIMARY KEY,

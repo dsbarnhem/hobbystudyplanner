@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { effectiveDayType } from '#shared/utils/rules'
+import { effectiveDayType, findOverride } from '#shared/utils/rules'
 
 interface Row {
   subject: string
@@ -7,12 +7,12 @@ interface Row {
 }
 
 const { t } = useI18n()
-const { snapshot, profile, today, checkinDismissedDate, dismissCheckin, assistantOpen, addItemsBatch, notify } = usePlanner()
+const { snapshot, profile, today, skipHomework, assistantOpen, addItemsBatch, notify } = usePlanner()
 
 const visible = computed(() => {
   const s = snapshot.value
   if (!s || !today.value) return false
-  if (checkinDismissedDate.value === today.value) return false
+  if (findOverride(today.value, s.overrides)?.noHomework) return false
   // Homework is never created by the app, so on school days without any we ask.
   if (effectiveDayType(today.value, s.overrides) !== 'school') return false
   return !s.items.some((i) => i.scheduledDate === today.value && i.status !== 'spillover' && i.kind === 'homework')
@@ -47,6 +47,12 @@ const filledCount = computed(() => {
   const prep = showPrep.value ? prepRows.value.filter((r) => r.subject.trim() && r.topic.trim()).length : 0
   return hw + prep
 })
+
+async function skip() {
+  saving.value = true
+  await skipHomework()
+  saving.value = false
+}
 
 async function saveAll() {
   if (!today.value || filledCount.value === 0) return
@@ -100,7 +106,7 @@ function openChat() {
       </div>
       <div class="flex flex-wrap gap-2">
         <button class="btn btn-soft !min-h-11 text-xs" type="button" @click="openChat">{{ t('ui.checkin.viaChat') }}</button>
-        <button class="btn btn-soft !min-h-11 text-xs" type="button" @click="dismissCheckin(today)">{{ t('ui.checkin.skip') }}</button>
+        <button class="btn btn-soft !min-h-11 text-xs" type="button" :disabled="saving" @click="skip">{{ t('ui.checkin.skip') }}</button>
       </div>
     </div>
 

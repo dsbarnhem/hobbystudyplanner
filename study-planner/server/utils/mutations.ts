@@ -74,14 +74,15 @@ export function deleteExamQueries(txn: Txn, profileId: number, id: number) {
   ]
 }
 
-/** Upserts calendar day overrides (day_type, session, remark). */
+/** Upserts calendar day overrides: what is undefined stays as it is. The extra minutes end with a rest day or a normal session (see planChanges). */
 export function setDayQueries(
   txn: Txn,
   profileId: number,
   dates: IsoDate[],
   dayType: DayType | undefined,
   session: StudySession | undefined,
-  remark?: string
+  remark?: string,
+  noHomework?: boolean
 ) {
   const dayTypes = dates.map((d) => dayType ?? defaultDayType(d))
   const sessions = dates.map((_, i) => (dayTypes[i] === 'rest' ? 'normal' : (session ?? 'normal')))
@@ -89,14 +90,17 @@ export function setDayQueries(
   const updateDayType = dayType !== undefined
   const updateSession = session !== undefined || dayType === 'rest'
   const updateRemark = remark !== undefined
+  const endExtra = dayType === 'rest' || session === 'normal'
   return [
-    txn`INSERT INTO calendar_days (profile_id, date, day_type, session, remark)
-        SELECT ${profileId}::int, d, dt, s, r
+    txn`INSERT INTO calendar_days (profile_id, date, day_type, session, remark, no_homework)
+        SELECT ${profileId}::int, d, dt, s, r, ${noHomework ?? false}::boolean
         FROM unnest(${dates}::date[], ${dayTypes}::varchar[], ${sessions}::varchar[], ${remarks}::varchar[]) AS t(d, dt, s, r)
         ON CONFLICT (profile_id, date) DO UPDATE SET
           day_type = CASE WHEN ${updateDayType} THEN EXCLUDED.day_type ELSE calendar_days.day_type END,
           session = CASE WHEN ${updateSession} THEN EXCLUDED.session ELSE calendar_days.session END,
-          remark = CASE WHEN ${updateRemark} THEN EXCLUDED.remark ELSE calendar_days.remark END
+          remark = CASE WHEN ${updateRemark} THEN EXCLUDED.remark ELSE calendar_days.remark END,
+          extra_minutes = CASE WHEN ${endExtra} THEN 0 ELSE calendar_days.extra_minutes END,
+          no_homework = CASE WHEN ${noHomework !== undefined} THEN EXCLUDED.no_homework ELSE calendar_days.no_homework END
         RETURNING date::text AS date`
   ]
 }
@@ -220,7 +224,7 @@ export function queriesForStep(txn: Txn, profileId: number, step: ChangeStep) {
     case 'delete_exam':
       return deleteExamQueries(txn, profileId, step.id)
     case 'set_day':
-      return setDayQueries(txn, profileId, step.dates, step.dayType, step.session, step.remark)
+      return setDayQueries(txn, profileId, step.dates, step.dayType, step.session, step.remark, step.noHomework)
     case 'rename_subject':
       return renameSubjectQueries(txn, profileId, step.from, step.to, step.subjects)
     case 'add_commitment':

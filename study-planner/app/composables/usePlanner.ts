@@ -89,7 +89,6 @@ export function usePlanner() {
   const loadError = useState<string>('planner.error', () => '')
   const toast = useState<{ id: number; text: string } | null>('planner.toast', () => null)
   const assistantOpen = useState<boolean>('planner.assistantOpen', () => false)
-  const checkinDismissedDate = useState<string>('planner.checkinDismissed', () => '')
   const chatLog = useState<{ role: 'user' | 'assistant'; text: string }[]>('planner.chatLog', () => [])
   /** Server-side id of the chat on screen; null until Levi has answered once. */
   const chatSessionId = useState<string | null>('planner.chatSessionId', () => null)
@@ -113,15 +112,6 @@ export function usePlanner() {
   const handBusy = useState<boolean>('planner.handBusy', () => false)
   /** The engine is working out a hand-made change: Levi shows a "let me think" bubble. */
   const engineThinking = useState<boolean>('planner.engineThinking', () => false)
-
-  if (import.meta.client && !checkinDismissedDate.value) {
-    try {
-      const stored = window.localStorage.getItem('val.checkinDismissedDate')
-      if (stored) checkinDismissedDate.value = stored
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   if (import.meta.client && !progressLoaded.value) {
     progressLoaded.value = true
@@ -164,16 +154,7 @@ export function usePlanner() {
     dispatch({ type: 'progress_made' })
   }
 
-  function dismissCheckin(date: IsoDate) {
-    checkinDismissedDate.value = date
-    if (import.meta.client) {
-      try {
-        window.localStorage.setItem('val.checkinDismissedDate', date)
-      } catch {
-        // ignore storage errors
-      }
-    }
-  }
+  const skipHomework = () => saveDirect(() => api.setNoHomework())
 
   const SESSION_KEY = 'val.chatSession'
 
@@ -939,8 +920,7 @@ export function usePlanner() {
     loadError,
     toast,
     assistantOpen,
-    checkinDismissedDate,
-    dismissCheckin,
+    skipHomework,
     chatLog,
     chatSessionId,
     setChatSession,

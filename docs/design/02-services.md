@@ -68,6 +68,7 @@ All under `server/api/`. Each is a thin zod-validated wrapper over a service.
 
 **Calendar**
 - `GET /api/calendar/setup`: rules, commitments, day overrides, languages, settings.
+- `POST /api/calendar/no-homework`: "Skip for today" on the homework card.
 - `PATCH /api/calendar/days`: day remark only (type and session go through propose and schedule).
 - `DELETE /api/calendar/commitments/[id]`, `DELETE /api/calendar/rules/[id]`
 
