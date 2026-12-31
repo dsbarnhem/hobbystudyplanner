@@ -18,7 +18,9 @@ describe('claimsDone', () => {
     'Ik heb de oefentoetsen doorgeschoven naar morgen.',
     'Het is verplaatst.',
     "I've adjusted your school days to 40 minutes.",
-    'Ik heb het oefenen wat lichter gemaakt.'
+    'Ik heb het oefenen wat lichter gemaakt.',
+    'Top, hoofdstuk 11 is weggehaald! Er moeten er nog een paar uit.',
+    'Great, those five topics are removed.'
   ])('claim: %s', (text) => expect(claimsDone(text)).toBe(true))
 
   it.each([
@@ -30,7 +32,10 @@ describe('claimsDone', () => {
     'Ik heb een plan voor je klaargezet. Druk op Opslaan.',
     'Ik heb nog niets verplaatst.',
     'Er is nog niets opgeslagen.',
-    'Zal ik het naar zaterdag verplaatsen?'
+    'Zal ik het naar zaterdag verplaatsen?',
+    'Als hoofdstuk 11 is weggehaald, moeten er nog 17 uit.',
+    'Hoofdstuk 11 is nog niet weggehaald.',
+    'Ik kan hoofdstuk 11 weglaten. Dan moeten er nog 17 uit.'
   ])('no claim: %s', (text) => expect(claimsDone(text)).toBe(false))
 })
 

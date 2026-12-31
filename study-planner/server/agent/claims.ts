@@ -12,7 +12,9 @@ const PATTERNS = [
   new RegExp(`\\b(?:it(?:['’]s| is| has been)|has been|have been)\\s+(?:${DONE_EN})\\b`, 'i'),
   /\balready\s+saved\b/i,
   new RegExp(`\\b(?:ik heb|heb ik)\\b(?![^.!?]*\\b(?:niets|niks|niet|geen)\\b)[^.!?]{0,80}\\b(?:${DONE_NL})\\b`, 'i'),
-  new RegExp(`\\b(?:het|dit|alles) is (?:${DONE_NL})\\b`, 'i')
+  new RegExp(`\\b(?:het|dit|alles) is (?:${DONE_NL})\\b`, 'i'),
+  // "Hoofdstuk 11 is weggehaald!", with the topic as the subject. Not "als ... is weggehaald" or "nog niet".
+  /(?:^|[.!?,]\s*)(?!(?:als|zodra|wanneer|if|once|when)\b)(?:(?!\b(?:als|zodra|wanneer|if|once|when|niet|niets|niks|geen|not|nothing|none)\b)[^.!?,]){1,80}\b(?:is|zijn|are)\s+(?:nu\s+|now\s+)?(?:weggehaald|verwijderd|geschrapt|weggelaten|eruit|removed|deleted|left out)\b/i
 ]
 
 export function claimsDone(text: string): boolean {

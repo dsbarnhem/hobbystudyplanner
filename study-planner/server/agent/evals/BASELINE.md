@@ -42,3 +42,12 @@ Not 3 of 3:
 |---|---|---|
 | `notes-summarise-exam` | Opened the revision task, but said the summary needs notes on every topic. The case still expected the summary in the chat | Skill text and case changed |
 | `notes-add-en` | "I've added that. Tap Save" | The app now puts its own sentence about the draft there |
+
+## Leaving topics out, new engine (prompt 2026-12-31.1)
+
+2026-12-31, one Dutch chat on Eren's plan (22 topics too many), stopped at the limit of 8 requests. Only the first of 3 messages was finished (5 requests: load_skill, leave-out.md, get_exams, propose, answer).
+
+- Good: picked exactly the 5 topics of French chapter 11, chose nothing by himself, asked one short question.
+- Wrong: "hoofdstuk 11 is weggehaald!" while nothing was saved. Now caught in `claims.ts`.
+- Vague: "nog een paar" while 17 were left. The result now asks for the number. Not measured again.
+- Not measured: "kies jij maar" and "past alles nu?".

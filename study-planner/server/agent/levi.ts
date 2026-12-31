@@ -8,7 +8,7 @@ import { createAgent, describeLlmError, LOAD_SKILL, memoryStore, type AgentStore
 import { claimsApplied, claimsDone, claimsNoteSaved, claimsSaving, DRAFT_READY, NO_CARD, NOTHING_CHANGED, promisesCard, REWRITE_AS_OFFER, REWRITE_AS_SAVING, REWRITE_FOR_STUDENT, REWRITE_WITHOUT_CARD, SAVING_NOW, showsInternals } from './claims'
 import { createLlm } from './llm'
 import { MAX_ACTIVE_SKILLS, MAX_CALLS_PER_STEP, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, MAX_STEPS, PLANNING_THINKING_LEVEL } from './config'
-import { buildContextText } from './context'
+import { buildContextText, lastMessageText } from './context'
 import { applyOutputGuardrails, checkInputGuardrails, validateProposalGuardrails } from './guardrails'
 import { buildSystemPrompt, PROMPT_VERSION } from './prompts/system'
 import type { NoteDraft } from '../../shared/utils/notes'
@@ -299,7 +299,7 @@ export async function runLevi(input: LeviInput): Promise<LeviResult> {
     onEvent: input.onProgress,
     // Of an unreadable judge answer only the name: its message quotes the chat.
     onProblem: ({ kind, error }) => input.onFailure?.({ code: kind, message: kind === 'judge_unusable' && error instanceof Error ? error.name : describe(error) }),
-    context: buildContextText(ctx.snapshot, ctx.profile, ctx.openProposal, ctx.memories, checkin ? undefined : input.uiContext),
+    context: [buildContextText(ctx.snapshot, ctx.profile, ctx.openProposal, ctx.memories, checkin ? undefined : input.uiContext), input.session && !checkin ? lastMessageText(input.history) : ''].filter(Boolean).join('\n\n'),
     activateSkills,
     // The check-in: our instructions, so never in the context, and for this message only.
     instructions: messageInstructions(message, input.checkinAbout),

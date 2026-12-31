@@ -11,6 +11,7 @@ import { constraintsSchema } from '../../../shared/utils/changes-schema'
 import { dayImpact, impactAdvice, lighterDays, touchedDates, type DayImpact } from '../../../shared/utils/day-impact'
 import { addDays } from '../../../shared/utils/dates'
 import { examById } from '../../../shared/utils/rules'
+import { planFit } from '../../../shared/utils/plan-fit'
 import { overdueExamPrep } from '../../../shared/utils/home'
 import { spreadOverDays } from '../../../shared/utils/reshuffle'
 import { isRequested } from '../../../shared/utils/hand-edit'
@@ -483,6 +484,9 @@ export const proposeChanges = defineTool({
       ...(o.warnings.length ? { warnings: o.warnings.map(warningForModel) } : {})
     }))
 
+    // After leaving topics out: does the rest fit now? Levi may not guess that.
+    const fit = proposed.some((c) => c.op === 'delete_item') ? planFit({ ...after, newEngine: snapshot.newEngine }) : null
+
     const only = changes.length === 1 ? changes[0]! : undefined
     const added = proposed[0]
     const plain = !hasParams && knockOn(asAsked).length === 0
@@ -516,6 +520,7 @@ export const proposeChanges = defineTool({
         impact: impact.map(impactForModel),
         agenda_check: agendaCheck,
         options,
+        ...(fit ? { still_to_leave_out: fit.leaveOut, still_note: fit.leaveOut ? 'Without longer days, this many topics still do NOT fit after this change. Tell the student this number, not "a few".' : 'After this change everything that is left fits in normal study time.' } : {}),
         ...(unplaced.length ? { unplaced_topics: unplaced, unplaced_note: 'No allowed day before the exam for these topics within the limits you gave. Tell the student.' } : {}),
         ...(leftForLater ? { left_for_later: leftForLater, left_note: 'More missed topics than one card can hold: these come after this card is saved.' } : {}),
         ...(skipped.length ? { already_in_scope: skipped } : {}),

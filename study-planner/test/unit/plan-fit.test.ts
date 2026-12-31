@@ -73,6 +73,9 @@ describe('who uses it', () => {
     const said = 'Which ones do you already know best? Then we leave them out.\nT0 and T1 and T2'
     const r = executeTool('propose', { changes }, { snapshot: s, profile, studentSaid: said })
     expect(r.ok).toBe(true)
+    expect(r.result).toMatchObject({ still_to_leave_out: 0 })
+    const one = executeTool('propose', { changes: changes.slice(0, 1) }, { snapshot: s, profile, studentSaid: said })
+    expect(one.result).toMatchObject({ still_to_leave_out: n - 1 })
     const [best] = propose(r.proposal!.proposedChanges!, s, {}, { locale: 'en' }).options
     expect(best!.impact.longerDays).toBeUndefined()
     expect(best!.warnings.map((w) => w.code)).not.toContain('doesnt_fit')

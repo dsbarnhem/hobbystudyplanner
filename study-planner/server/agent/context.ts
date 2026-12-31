@@ -209,6 +209,12 @@ export function uiContextText(ui: UiContext | undefined, snapshot: ScheduleSnaps
   return lines.join('\n')
 }
 
+/** The app can put a message of Levi in the chat by itself (a button, easy home). A stored chat does not have it, so it goes along here. */
+export function lastMessageText(history: { role: string; text: string }[] | undefined): string {
+  const last = history?.at(-1)
+  return last?.role === 'assistant' ? `## Your last message, which the student answers now\n${JSON.stringify(oneLine(last.text).slice(0, 600))}` : ''
+}
+
 /** Per-request context appended to the static system prompt. */
 export function buildContextText(
   snapshot: ScheduleSnapshot,

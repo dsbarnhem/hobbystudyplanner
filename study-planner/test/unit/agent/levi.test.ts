@@ -143,6 +143,15 @@ describe('runLevi', () => {
     expect(next.requests[0]!.system).not.toContain('The student did not write anything')
   })
 
+  it('sees the message the app put in the chat for him, also in a stored chat', async () => {
+    const asked = 'Which topics do you already know best?'
+    const session = { store: memoryStore(), profileId: 1 }
+    const { requests } = await run([textTurn('Good choice.')], { message: 'chapter 11', session, history: [{ role: 'assistant', text: asked }] })
+    expect(JSON.stringify(requests[0]!.contents)).toContain(asked)
+    const none = await run([textTurn('Hi!')], { message: 'hi', session, history: [{ role: 'user', text: 'hello?' }] })
+    expect(JSON.stringify(none.requests[0]!.contents)).not.toContain('Your last message')
+  })
+
   it('continues a persistent session', async () => {
     const store = memoryStore()
     const first = await run([textTurn('Which chapters?')], { message: 'maths on Friday', session: { store, profileId: 1 } })
