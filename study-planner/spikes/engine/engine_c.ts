@@ -1,17 +1,16 @@
 // SPIKE, engine C: the engine the app uses now, called the way the app does it: exams are added one by one
 // (planWithRevision, the exam screen), and a change goes through `propose`. Nothing is copied or changed.
 import type { ProposedChange, ScheduleSnapshot, StudyItem } from '../../shared/types/planner'
-import { weekday } from '../../shared/utils/dates'
 import { propose } from '../../shared/utils/engine'
 import { planWithRevision } from '../../shared/utils/exam-plan'
 import { findOptions } from '../../shared/utils/replan'
 import { isRevisionName } from '../../shared/utils/workload'
-import type { Ctx } from './engine'
+import type { Calendar } from '../../shared/utils/planner/types'
 
 export interface PlanC { snapshot: ScheduleSnapshot; dates: Map<number, number>; ms: number }
 
 /** `homework` false = as it is today: the engine doesn't know the homework that is still to come. */
-function start(ctx: Ctx, homework: boolean): ScheduleSnapshot {
+function start(ctx: Calendar, homework: boolean): ScheduleSnapshot {
   const { input, days } = ctx
   let id = 1_000_000
   const task = (date: string, kind: StudyItem['kind'], subject: string, estMinutes: number): StudyItem =>
@@ -24,19 +23,19 @@ function start(ctx: Ctx, homework: boolean): ScheduleSnapshot {
       ...(homework && d.homework ? [task(d.date, 'homework', 'Homework', d.homework)] : []),
       ...(d.vocab ? [task(d.date, 'vocab', 'Vocab', d.vocab)] : [])
     ]),
-    commitments: days.flatMap((d, i) => (d.sports + d.done ? [{ id: i + 1, name: 'Sports', minutes: d.sports + d.done, weekday: null, date: d.date }] : [])),
-    rules: (input.rules ?? []).flatMap((r) => days.filter((d) => (r.date === undefined || r.date === d.date) && (r.weekday === undefined || r.weekday === weekday(d.date)))
-      .map((d) => ({ action: r.action, condition: `task.subject == "${r.subject}" and day.date == "${d.date}"`, remark: 'rule' }))).map((r, i) => ({ id: i + 1, ...r }))
+    commitments: days.flatMap((d, i) => (d.busy + d.done ? [{ id: i + 1, name: 'Sports', minutes: d.busy + d.done, weekday: null, date: d.date }] : [])),
+    rules: ctx.input.exams.flatMap((e) => Object.entries(ctx.input.topics.find((t) => t.examId === e.id)?.wishes ?? {})
+      .map(([date, action]) => ({ action, condition: `task.subject == "${e.subject}" and day.date == "${date}"`, remark: 'rule' }))).map((r, i) => ({ id: i + 1, ...r }))
   }
 }
 
-const datesOf = (ctx: Ctx, s: ScheduleSnapshot) => {
+const datesOf = (ctx: Calendar, s: ScheduleSnapshot) => {
   const index = new Map(ctx.days.map((d, i) => [d.date, i]))
   const topics = new Set(ctx.topics.map((t) => t.id))
   return new Map(s.items.flatMap((i): [number, number][] => (topics.has(i.id) && i.status === 'pending' && index.has(i.scheduledDate) ? [[i.id, index.get(i.scheduledDate)!]] : [])))
 }
 
-export function engineC(ctx: Ctx, options: { homework: boolean; rebalance: boolean }): PlanC {
+export function engineC(ctx: Calendar, options: { homework: boolean; rebalance: boolean }): PlanC {
   const begin = performance.now()
   let s = start(ctx, options.homework)
   let id = 2_000_000
@@ -63,7 +62,7 @@ export function engineC(ctx: Ctx, options: { homework: boolean; rebalance: boole
 }
 
 /** Sports get in the way: take the option the app recommends. Null = the app has no answer. */
-export function sportsC(ctx: Ctx, plan: PlanC, date: string, minutes: number): Map<number, number> | null {
+export function sportsC(ctx: Calendar, plan: PlanC, date: string, minutes: number): Map<number, number> | null {
   const change: ProposedChange = { op: 'add_commitment', summary: '', commitment: { name: 'Match', minutes, weekday: null, date } }
   const option = propose([change], plan.snapshot, {}, { locale: 'en' }).options[0]
   if (!option) return null

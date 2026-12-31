@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { addToday, buildCalendar, calculate, notToday, pack, RULES, save, type Input, type Plan } from '../../spikes/engine/engine'
-import { day, MON, make, scenarios, situation } from '../../spikes/engine/scenarios'
-import { simulate } from '../../spikes/engine/run'
+import { addToday, calculate, notToday, save, type Input, type Plan } from '../../../shared/utils/planner'
+import { pack } from '../../../shared/utils/planner/fit'
+import { buildCalendar } from '../../../shared/utils/planner/room'
+import { NUMBERS } from '../../../shared/utils/planner/types'
+import { day, MON, make, scenarios, situation } from './scenarios'
+import { simulate } from './simulate'
 
-// The trial engine for docs/design/09-engine-rules.md. The app doesn't use it yet.
+// The planner of docs/design/09-engine-rules.md.
 
 const subjectsPerDay = (plan: Plan, dates: Record<number, string | null>) => {
   const out = new Map<string, Set<string>>()
@@ -15,7 +18,7 @@ const normalDates = (plan: Plan): Record<number, string | null> => Object.fromEn
 
 /** Rules that hold for every plan, whatever the situation. */
 function check(input: Input, plan: Plan): void {
-  const minutes = new Map(input.topics.map((t) => [t.id, t.minutes ?? RULES.topic]))
+  const minutes = new Map(input.topics.map((t) => [t.id, t.minutes ?? NUMBERS.topic]))
   const extra = new Map(plan.extraTime.map((e) => [e.date, e.minutes]))
   for (const [dates, longer] of [[normalDates(plan), false], [plan.withExtraTime, true]] as const) {
     for (const d of plan.days) {
@@ -30,9 +33,9 @@ function check(input: Input, plan: Plan): void {
       const d = plan.days.find((x) => x.date === on)!
       if (d.revisionFor.length) expect(d.revisionFor).toContain(t.subject)
     }
-    for (const s of subjectsPerDay(plan, dates).values()) expect(s.size).toBeLessThanOrEqual(RULES.lastResortSubjects)
+    for (const s of subjectsPerDay(plan, dates).values()) expect(s.size).toBeLessThanOrEqual(NUMBERS.lastResortSubjects)
   }
-  for (const e of plan.extraTime) expect(e.total).toBeLessThanOrEqual(RULES.longest + (plan.exceptions.includes(e.date) ? RULES.exception : 0))
+  for (const e of plan.extraTime) expect(e.total).toBeLessThanOrEqual(NUMBERS.longest + (plan.exceptions.includes(e.date) ? NUMBERS.exception : 0))
   for (const month of new Set(plan.exceptions.map((d) => d.slice(0, 7)))) expect(plan.exceptions.filter((d) => d.startsWith(month)).length).toBeLessThanOrEqual(4)
   if (plan.exceptions.length) {
     expect(plan.missingLongest).toBeGreaterThan(0)
@@ -141,7 +144,7 @@ describe('variety', () => {
     const oneDay = calculate({ ...make(exams), today: day(5), homework, dayTypes: { [day(6)]: 'rest' } })
     expect(oneDay.topics.every((t) => t.date === day(5))).toBe(true)
     // On Sunday there is room for one topic: enough to keep Saturday at 3.
-    const twoDays = calculate({ ...make(exams), today: day(5), homework, sports: { [day(6)]: 120 } })
+    const twoDays = calculate({ ...make(exams), today: day(5), homework, busy: { [day(6)]: 120 } })
     expect(twoDays.topics.every((t) => t.date)).toBe(true)
     expect(most(twoDays)).toBe(3)
   })
@@ -200,7 +203,7 @@ describe('changes', () => {
   })
 
   it('sports on Saturday only move what no longer fits there', () => {
-    const plan = calculate({ ...start, sports: { [day(5)]: 60 } }, 'keep')
+    const plan = calculate({ ...start, busy: { [day(5)]: 60 } }, 'keep')
     const moved = plan.topics.filter((t) => t.date !== start.topics.find((x) => x.id === t.id)!.date)
     expect(moved).toHaveLength(2)
   })
@@ -216,7 +219,7 @@ describe('changes', () => {
 /** Slow but certain: try every way to divide the topics, with no shortcuts. */
 function bruteForce(plan: Plan, input: Input) {
   const allowed = plan.topics.map((t) => plan.days.flatMap((d, i) => {
-    const never = input.rules?.some((r) => r.subject === t.subject && r.weekday === new Date(d.date).getUTCDay())
+    const never = input.topics.find((x) => x.id === t.id)!.wishes?.[d.date] === 'never'
     return d.type === 'rest' || d.date >= t.examDate || never || (d.revisionFor.length && !d.revisionFor.includes(t.subject)) ? [] : [i]
   }))
   const count = plan.days.map(() => 0)

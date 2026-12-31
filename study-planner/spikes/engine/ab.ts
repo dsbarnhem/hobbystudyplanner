@@ -1,4 +1,4 @@
-// SPIKE: A/B test. Engine A = engine.ts (our rules), B = engine_b.py (the article, exact solver), C = engine_c.ts (the app now).
+// SPIKE: A/B test. Engine A = the planner (our rules), B = engine_b.py (the article, exact solver), C = engine_c.ts (the app now).
 // All get the same days, room and allowed days, so only the choice of days differs. No database, no AI.
 //   npx jiti spikes/engine/ab.ts            all scenarios and 60 random situations
 //   npx jiti spikes/engine/ab.ts 200        with 200 random situations
@@ -6,16 +6,18 @@
 //   npx jiti spikes/engine/ab.ts 60 1000    60 other random situations, starting at number 1000
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { buildCalendar, calculate, RULES, type Ctx, type Input } from './engine'
+import { calculate, type Input } from '../../shared/utils/planner'
+import { buildCalendar } from '../../shared/utils/planner/room'
+import { NUMBERS, type Calendar } from '../../shared/utils/planner/types'
 import { engineC, sportsC } from './engine_c'
-import { day, scenarios, situation } from './scenarios'
+import { day, scenarios, situation } from '../../test/unit/planner/scenarios'
 
 type Dates = Map<number, number>
 interface Answer { dates: Dates; ms: number; status: string }
 interface Score { extra: number; mixing: number; repeats: number; busiest: number; unplaced: number }
 
 const cap = (minutes: number) => Math.max(0, minutes)
-const groupsOf = (ctx: Ctx) => [...Map.groupBy(ctx.topics, (t) => t.key).values()].map((g) => [...g].sort((a, b) => a.order - b.order))
+const groupsOf = (ctx: Calendar) => [...Map.groupBy(ctx.topics, (t) => t.key).values()].map((g) => [...g].sort((a, b) => a.order - b.order))
 
 function engineA(input: Input, mode: 'rebuild' | 'keep' = 'rebuild'): Answer {
   const start = performance.now()
@@ -25,10 +27,10 @@ function engineA(input: Input, mode: 'rebuild' | 'keep' = 'rebuild'): Answer {
   return { ms, status: plan.fits, dates: new Map(Object.entries(plan.withExtraTime).flatMap(([id, date]) => (date ? [[Number(id), index.get(date)!]] : []))) }
 }
 
-function engineB(contexts: Ctx[], seconds = 5): Answer[] {
+function engineB(contexts: Calendar[], seconds = 5): Answer[] {
   const problems = contexts.map((ctx) => ({
-    maxSubjects: RULES.maxSubjects,
-    lastResortSubjects: RULES.lastResortSubjects,
+    maxSubjects: NUMBERS.maxSubjects,
+    lastResortSubjects: NUMBERS.lastResortSubjects,
     days: ctx.days.map((d) => ({ left: cap(d.left), longest: Math.max(cap(d.left), d.leftLongest) })),
     groups: groupsOf(ctx).map((g) => ({ subject: g[0]!.subject, minutes: g[0]!.minutes, count: g.length, allowed: g[0]!.allowed }))
   }))
@@ -42,7 +44,7 @@ function engineB(contexts: Ctx[], seconds = 5): Answer[] {
 }
 
 /** Doesn't trust either engine: counts everything again and throws when a rule is broken. */
-function score(ctx: Ctx, dates: Dates): Score {
+function score(ctx: Calendar, dates: Dates): Score {
   const subjects = ctx.days.map(() => new Set<string>())
   const load = ctx.days.map(() => 0)
   for (const t of ctx.topics) {
@@ -54,8 +56,8 @@ function score(ctx: Ctx, dates: Dates): Score {
   }
   let extra = 0, mixing = 0, repeats = 0, busiest = 0
   ctx.days.forEach((day, d) => {
-    if (load[d]! > Math.max(cap(day.left), day.leftLongest + RULES.exception)) throw new Error(`${day.date} is over the longest day`)
-    if (subjects[d]!.size > RULES.lastResortSubjects) throw new Error(`${day.date} has too many subjects`)
+    if (load[d]! > Math.max(cap(day.left), day.leftLongest + NUMBERS.exception)) throw new Error(`${day.date} is over the longest day`)
+    if (subjects[d]!.size > NUMBERS.lastResortSubjects) throw new Error(`${day.date} has too many subjects`)
     extra += cap(load[d]! - cap(day.left))
     mixing += cap(subjects[d]!.size - 1)
     repeats += [...subjects[d]!].filter((s) => subjects[d + 1]?.has(s)).length
@@ -65,7 +67,7 @@ function score(ctx: Ctx, dates: Dates): Score {
 }
 
 /** The same situation after the plan was saved, with 60 minutes of sports extra on Saturday. */
-function surprise(input: Input, ctx: Ctx, dates: Dates): Input {
+function surprise(input: Input, ctx: Calendar, dates: Dates): Input {
   const saturday = input.today > day(5) ? input.today : day(5)
   const longerDays: Record<string, number> = {}
   ctx.days.forEach((d, i) => {
@@ -74,7 +76,7 @@ function surprise(input: Input, ctx: Ctx, dates: Dates): Input {
   })
   return {
     ...input, longerDays,
-    sports: { ...input.sports, [saturday]: (input.sports?.[saturday] ?? 0) + 60 },
+    busy: { ...input.busy, [saturday]: (input.busy?.[saturday] ?? 0) + 60 },
     topics: input.topics.map((t) => ({ ...t, date: dates.has(t.id) ? ctx.days[dates.get(t.id)!]!.date : null }))
   }
 }
@@ -123,7 +125,7 @@ function main(random: number, first: number): void {
 interface Loose { unplaced: number; over: number; tooLong: number; extra: number; mixing: number; repeats: number; crowded: number; revision: number; unordered: number }
 
 /** Counts everything, also broken rules, because the app's engine has other rules than A. */
-function count(ctx: Ctx, dates: Dates): Loose {
+function count(ctx: Calendar, dates: Dates): Loose {
   const out: Loose = { unplaced: ctx.topics.length - dates.size, over: 0, tooLong: 0, extra: 0, mixing: 0, repeats: 0, crowded: 0, revision: 0, unordered: 0 }
   const on = ctx.days.map((_, d) => ctx.topics.filter((t) => dates.get(t.id) === d))
   const subjects = on.map((list) => new Set(list.map((t) => t.subject)))
@@ -134,7 +136,7 @@ function count(ctx: Ctx, dates: Dates): Loose {
     if (extra) out.over++
     if (load > Math.max(cap(day.left), day.leftLongest)) out.tooLong++
     out.mixing += cap(subjects[d]!.size - 1)
-    if (subjects[d]!.size > RULES.maxSubjects) out.crowded++
+    if (subjects[d]!.size > NUMBERS.maxSubjects) out.crowded++
     out.repeats += [...subjects[d]!].filter((x) => subjects[d + 1]?.has(x)).length
     if (day.revisionFor.length) out.revision += on[d]!.filter((t) => !day.revisionFor.includes(t.subject)).length
   })
@@ -174,7 +176,7 @@ function current(random: number, first: number): void {
     const afterA = engineA(surprise(c.input, c.ctx, a.dates), 'keep').dates
     const [ma, mc] = [moved(a.dates, afterA), moved(b.dates, after)]
     // The same homework days for both, with the sports taken off.
-    const busier: Ctx = { ...c.ctx, days: c.ctx.days.map((d) => (d.date === saturday && d.type !== 'rest' ? { ...d, left: d.left - 60, leftLongest: d.leftLongest - 60 } : d)) }
+    const busier: Calendar = { ...c.ctx, days: c.ctx.days.map((d) => (d.date === saturday && d.type !== 'rest' ? { ...d, left: d.left - 60, leftLongest: d.leftLongest - 60 } : d)) }
     change.overA += count(busier, afterA).extra; change.overC += count(busier, after).extra
     change.n++; change.a += ma; change.c += mc; change.mostA = Math.max(change.mostA, ma); change.mostC = Math.max(change.mostC, mc)
   }

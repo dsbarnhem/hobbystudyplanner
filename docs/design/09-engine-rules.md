@@ -4,7 +4,7 @@ Status: FOR REVIEW, 31 December 2026. This is what the engine decides, in words.
 
 **One engine.** Levi, every page and the admin alert ask the same engine and get the same answer. A page only shows it.
 
-**Trial version:** all calculations are built separately in `study-planner/spikes/engine/`. The app doesn't use it yet. Section 14 says how to run it.
+**In code:** all calculations are in `study-planner/shared/utils/planner/`. The app doesn't use it yet. Section 14 says how to run it.
 
 **Two different answers.** The engine works out what *has* to be done today, and what is *planned* for today. Planned work is never shown as if it has to be done.
 
@@ -457,11 +457,11 @@ Run it in `study-planner/`. It saves nothing, and uses no database and no AI.
 | All scenarios, one line each | `npx jiti spikes/engine/run.ts` |
 | One scenario, day by day | `npx jiti spikes/engine/run.ts worked-example` |
 | Students with different habits, day by day | `npx jiti spikes/engine/run.ts simulate` |
-| The test suite | `npx vitest run test/unit/engine-spike.test.ts` |
+| The test suite | `npx vitest run test/unit/planner` |
 | A/B test with engine B, about 1 minute, needs Python with scipy | `npx jiti spikes/engine/ab.ts` |
 | New engine against the one the app uses now, 10 seconds | `npx jiti spikes/engine/ab.ts app` |
 
-New situations go in `spikes/engine/scenarios.ts`, with the answer that is expected.
+New situations go in `test/unit/planner/scenarios.ts`, with the answer that is expected.
 
 **What the trial showed**
 

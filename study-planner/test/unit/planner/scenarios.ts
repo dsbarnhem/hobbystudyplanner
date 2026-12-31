@@ -1,7 +1,8 @@
-// SPIKE: situations to try the trial engine on. Monday 1 February 2027 is "today" unless a scenario says otherwise.
+// Situations to try the planner on. Monday 1 February 2027 is "today" unless a scenario says otherwise.
 import { readFileSync } from 'node:fs'
-import { addDays } from '../../shared/utils/dates'
-import type { DayType, Input, Topic } from './engine'
+import { addDays, weekday } from '../../../shared/utils/dates'
+import type { DayType } from '../../../shared/types/planner'
+import type { Input, PlannerTopic, Wish } from '../../../shared/utils/planner/types'
 
 export const MON = '2027-02-01'
 /** Day n counted from Monday: 0 = Monday, 5 = Saturday, 7 = next Monday. */
@@ -9,9 +10,18 @@ export const day = (n: number) => addDays(MON, n)
 
 /** exams: [subject, day of the exam, number of open topics] */
 export function make(exams: [string, number, number][], more: Partial<Input> = {}): Input {
-  const topics: Topic[] = exams.flatMap(([subject, , count], e) =>
+  const topics: PlannerTopic[] = exams.flatMap(([subject, , count], e) =>
     Array.from({ length: count }, (_, i) => ({ id: (e + 1) * 100 + i + 1, examId: e + 1, name: `${subject} ${i + 1}` })))
   return { today: MON, exams: exams.map(([subject, n], e) => ({ id: e + 1, subject, date: day(n) })), topics, ...more }
+}
+
+/** A rule like "no Spanish on Wednesday". */
+export function withRule(input: Input, subject: string, action: Wish, weekdays: number[]): Input {
+  const last = input.exams.map((e) => e.date).sort().at(-1) ?? input.today
+  const wishes: Record<string, Wish> = {}
+  for (let d = input.today; d < last; d = addDays(d, 1)) if (weekdays.includes(weekday(d))) wishes[d] = action
+  const ids = new Set(input.exams.filter((e) => e.subject === subject).map((e) => e.id))
+  return { ...input, topics: input.topics.map((t) => (ids.has(t.examId) ? { ...t, wishes } : t)) }
 }
 
 const types = (from: number, to: number, type: DayType): Record<string, DayType> =>
@@ -58,9 +68,9 @@ export const scenarios: Scenario[] = [
     expected: { fits: 'extra time', extraMinutes: 40, slots: [0], levels: { Maths: 4 } } },
   { name: 'saturday-is-the-last-chance', why: 'Today is Saturday, exam on Monday', input: { ...make([['Maths', 7, 4]]), today: day(5), homework: [{ given: day(4), date: day(4), minutes: 80, done: true }] },
     expected: { fits: 'yes', minimumToday: 2, levels: { Maths: 3 }, slots: [4, 2] } },
-  { name: 'friday-homework-moves', why: 'Friday is full of sports, so its homework goes to the weekend', input: make([['Biology', 8, 6]], { sports: { [day(4)]: 100 } }),
+  { name: 'friday-homework-moves', why: 'Friday is full of sports, so its homework goes to the weekend', input: make([['Biology', 8, 6]], { busy: { [day(4)]: 100 } }),
     expected: { fits: 'yes', slots: [1, 1, 1, 1, 0, 2, 4, 0] } },
-  { name: 'sports-every-school-day', why: '30 minutes of sports takes every school day slot', input: make([['Biology', 8, 4]], { sports: Object.fromEntries([0, 1, 2, 3, 4, 7].map((n) => [day(n), 30])) }),
+  { name: 'sports-every-school-day', why: '30 minutes of sports takes every school day slot', input: make([['Biology', 8, 4]], { busy: Object.fromEntries([0, 1, 2, 3, 4, 7].map((n) => [day(n), 30])) }),
     expected: { fits: 'yes', slots: [0, 0, 0, 0, 0, 4, 4, 0], mixedDays: 0 } },
   { name: 'vacation', why: 'A week off has one homework block, the one from the Friday before', input: make([['Biology', 14, 6]], { today: day(-3), dayTypes: types(0, 6, 'vacation') }),
     expected: { fits: 'yes', minimumToday: 0, levels: { Biology: 1 }, slots: [1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1, 4, 2] } },
@@ -70,9 +80,9 @@ export const scenarios: Scenario[] = [
     expected: { fits: 'yes', overfull: [8] } },
   { name: 'rest-day', why: 'Nothing on a rest day, and it is never made longer', input: make([['Biology', 8, 4]], { dayTypes: types(5, 5, 'rest') }),
     expected: { fits: 'yes', slots: [1, 1, 1, 1, 1, 0, 4, 0], plan: { 6: ['Biology 1', 'Biology 2', 'Biology 3', 'Biology 4'] } } },
-  { name: 'never-rule', why: 'No Spanish in the weekend', input: make([['Spanish', 8, 4]], { rules: [{ subject: 'Spanish', action: 'never', weekday: 6 }, { subject: 'Spanish', action: 'never', weekday: 0 }] }),
+  { name: 'never-rule', why: 'No Spanish in the weekend', input: withRule(make([['Spanish', 8, 4]]), 'Spanish', 'never', [6, 0]),
     expected: { fits: 'yes', minimumToday: 0, plan: { 5: [], 6: [] } } },
-  { name: 'avoid-rule', why: 'Rather not on Saturday, so Sunday', input: make([['Spanish', 8, 4]], { rules: [{ subject: 'Spanish', action: 'avoid', weekday: 6 }] }),
+  { name: 'avoid-rule', why: 'Rather not on Saturday, so Sunday', input: withRule(make([['Spanish', 8, 4]]), 'Spanish', 'avoid', [6]),
     expected: { fits: 'yes', plan: { 5: [], 6: ['Spanish 1', 'Spanish 2', 'Spanish 3', 'Spanish 4'] } } },
   { name: 'no-homework-today', why: '"No homework today" gives the room back', input: make([['Maths', 3, 3]], { noHomework: [MON] }),
     expected: { fits: 'yes', minimumToday: 2, slots: [3, 1, 0] } },
@@ -84,7 +94,7 @@ export const scenarios: Scenario[] = [
     expected: { fits: 'extra time', extraMinutes: 40 } },
   { name: 'exam-day-is-too-late', why: 'A topic still open on the day of its exam is reported, not planned', input: { ...example, today: day(3) },
     expected: { fits: 'yes', late: 2, levels: { Biology: 1 } } },
-  { name: 'cheapest-day-first', why: 'Tuesday has 30 minutes left over, so it needs only 10 more', input: make([['Maths', 3, 2]], { sports: { [day(1)]: 10 } }),
+  { name: 'cheapest-day-first', why: 'Tuesday has 30 minutes left over, so it needs only 10 more', input: make([['Maths', 3, 2]], { busy: { [day(1)]: 10 } }),
     expected: { fits: 'extra time', extraMinutes: 10 } },
   { name: 'two-subjects-needed', why: 'Not enough days for one subject each', input: make([['Maths', 8, 7], ['Dutch', 8, 5]]),
     expected: { fits: 'yes', mixedDays: 0 } },
@@ -98,9 +108,9 @@ export const scenarios: Scenario[] = [
     expected: { fits: 'extra time', minimumToday: 1, missingLongest: 0 } }
 ]
 
-/** The saved plan of the test student, in the shape of the trial engine. */
+/** The saved plan of the test student, in the shape of the planner, without its vocab and activities. */
 export function testStudent(): Input {
-  const s = JSON.parse(readFileSync(new URL('../../test/unit/fixtures/full-weeks.json', import.meta.url), 'utf8'))
+  const s = JSON.parse(readFileSync(new URL('../fixtures/full-weeks.json', import.meta.url), 'utf8'))
   type Item = { id: number; kind: string; status: string; examId: number | null; topicOrSection: string; estMinutes: number; scheduledDate: string }
   const dayTypes: Record<string, DayType> = { '2026-12-25': 'rest', '2026-12-26': 'rest', '2027-01-01': 'rest' }
   for (const o of s.overrides) dayTypes[o.date] = o.dayType
@@ -131,5 +141,6 @@ export function situation(seed: number, small: boolean): Input {
     if (!r(4)) sports[day(n)] = 10 * (1 + r(9))
     if (!r(12)) dayTypes[day(n)] = 'rest'
   }
-  return { ...input, sports, dayTypes, rules: r(3) ? [] : [{ subject: SUBJECTS[r(3)]!, action: 'never', weekday: r(7) }] }
+  const all = { ...input, busy: sports, dayTypes }
+  return r(3) ? all : withRule(all, SUBJECTS[r(3)]!, 'never', [r(7)])
 }

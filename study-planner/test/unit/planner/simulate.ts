@@ -1,0 +1,58 @@
+import { addDays, weekday } from '../../../shared/utils/dates'
+import { calculate, save, type Input } from '../../../shared/utils/planner'
+
+/** How many of the topics planned for a day the student does. */
+export const HABITS: Record<string, (day: number, planned: number, date: string) => number> = {
+  'does the plan': (_, planned) => planned,
+  'only the minimum': () => 0, // see simulate
+  'skips every other day': (day, planned) => (day % 2 ? planned : 0),
+  'only in the weekend': (_, planned, date) => (weekday(date) % 6 === 0 ? planned : 0),
+  'does half': (_, planned) => Math.ceil(planned / 2)
+}
+
+function lastSchoolDay(input: Input, date: string): string {
+  const school = (d: string) => (input.dayTypes?.[d] ?? (weekday(d) % 6 ? 'school' : 'weekend')) === 'school'
+  let d = date
+  while (!school(d) && d > addDays(date, -60)) d = addDays(d, -1)
+  return d
+}
+
+/** Live through a scenario day by day. The student always says yes to longer days when they are needed. */
+export function simulate(start: Input, habit: string) {
+  let input = save(start, calculate(start))
+  let moved = 0
+  const log: { day: string; done: number; open: number; highest: number; minimum: number; extra: number }[] = []
+  const last = start.exams.map((e) => e.date).sort().at(-1)
+  if (!last) return { log, late: 0, moved }
+  const late = new Set<number>()
+  for (let date = start.today, n = 0; date <= last; date = addDays(date, 1), n++) {
+    input = { ...input, today: date }
+    const before = new Map(input.topics.map((t) => [t.id, t.date]))
+    let plan = calculate(input, 'keep')
+    plan.late.forEach((id) => late.add(id))
+    const extra = plan.extraTime.reduce((sum, e) => sum + e.minutes, 0)
+    const highest = Math.max(0, ...plan.topics.map((t) => t.level))
+    if (extra) { input = save(input, plan, true); plan = calculate(input, 'keep') }
+    input = save(input, plan)
+    moved += input.topics.filter((t) => !t.doneOn && before.get(t.id) && t.date && t.date !== before.get(t.id) && before.get(t.id)! >= date).length
+    const doing = new Set<number>()
+    if (habit === 'only the minimum') {
+      // One at a time, and look again after each: two topics that are both urgent are not always both the ones that help.
+      const finish = (ids: Set<number>) => ({ ...input, topics: input.topics.map((t) => (ids.has(t.id) ? { ...t, doneOn: date } : t)) })
+      for (let now = plan; now.minimumToday > 0; now = calculate(finish(doing), 'keep')) {
+        const next = now.topics.filter((t) => t.allowed.includes(date)).sort((a, b) => b.level - a.level || a.examDate.localeCompare(b.examDate))[0]
+        if (!next) break
+        doing.add(next.id)
+      }
+    } else {
+      // The order of the list on screen: most urgent first.
+      const today = plan.topics.filter((t) => t.date === date).sort((a, b) => b.level - a.level || a.examDate.localeCompare(b.examDate))
+      today.slice(0, HABITS[habit]!(n, today.length, date)).forEach((t) => doing.add(t.id))
+    }
+    log.push({ day: date, done: doing.size, open: plan.topics.length, highest, minimum: plan.minimumToday, extra })
+    // The student also does the homework that was reserved for today.
+    if (plan.days[0]?.homework) input = { ...input, homework: [...(input.homework ?? []), { given: lastSchoolDay(input, date), date, minutes: plan.days[0].homework, done: true }] }
+    input = { ...input, topics: input.topics.map((t) => (doing.has(t.id) ? { ...t, doneOn: date } : t)) }
+  }
+  return { log, late: late.size, moved }
+}
