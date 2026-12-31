@@ -125,11 +125,17 @@ How it works:
 
 **Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren. The test is in `test/unit/planner/propose.test.ts`: 60 made up plans.
 
-### Step 6: Levi and admin
+### Step 6: Levi and admin (done, paid tests with Levi still to do)
 - Levi gets the urgency level, last safe day and minimum as facts, so he can explain and never calculates himself. His skills `agenda` and `app-help` are updated.
 - After a no to a longer day, Levi helps choose which topics to leave out.
 - Admin shows levels 2 and 3 as a quiet early warning, the exception days of this month, and the exams that don't fit.
 - Free tests first. A few paid tests with Levi only after your yes, with the number of requests.
+
+How it works:
+- `shared/utils/plan-fit.ts` holds the facts: per exam the urgency level, last safe day and topics without a place, the longer days that would help, and how many topics to leave out without them. Levi's context, the admin and `examInsights` all use it.
+- **Leaving out** means the topic is removed from the plan, after the student picked it and said yes. Only parking it would bring it back in "Catch me up" every day. The student can add it again.
+- **The button** "No longer days? Choose with Levi" on the plan screen puts Levi's question in the chat. AI only runs when the student answers. Levi's steps are in `leave-out.md` of the skill `agenda`.
+- **On the dashboard** (`AdminFit.vue`), a red block for exams that don't fit stays as long as they don't fit. It has no **Seen** button, and needs no table.
 
 ### Step 7: try it out
 1. Eren: the complete check in the browser, on phone and laptop, in English and Dutch.

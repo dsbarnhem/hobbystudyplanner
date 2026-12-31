@@ -359,7 +359,7 @@ urgency(topic):
 | 1 | Nothing |
 | 2 and 3 | Quiet warning: one line per student and exam, such as "Maths, exam Thursday: 2 topics open, last safe day Tuesday". No red number, no **Seen** button. It goes away by itself when the level drops |
 | 4 | Clear warning, with the extra minutes needed |
-| 5 | Red alert that stays until **Seen**, like a missed topic |
+| 5 | Red alert that stays until it fits again. No **Seen** button, so it can't be closed by accident |
 
 **Order inside a level:** earliest last safe day, then nearest exam, then study order.
 

@@ -301,7 +301,9 @@
         "hideDetails": "Hide day by day",
         "check": "Something to check",
         "leviThinking": "Levi is looking at your choices…",
-        "explainAsk": "Can you explain each option to me in simple words, and tell me which one you would pick? Answer with one short paragraph per option, each starting with \"Option 1:\", \"Option 2:\" and so on, and nothing before the first one."
+        "explainAsk": "Can you explain each option to me in simple words, and tell me which one you would pick? Answer with one short paragraph per option, each starting with \"Option 1:\", \"Option 2:\" and so on, and nothing before the first one.",
+        "leaveOut": "No longer days? Choose with Levi",
+        "leaveOutAsk": "That's okay! Then we leave out a few topics. Which ones do you already know best, or did your teacher call less important?"
       },
       "changesTitle": "Levi suggests these changes",
       "applyChanges": "Apply {count} change(s)",

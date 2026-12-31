@@ -13,6 +13,15 @@ Examples:
 - "rather nothing on Sundays" -> avoid, day.weekday == "sun"
 - "Physics at the weekend or in the holidays" -> prefer, task.subject == "Physics" and (day.type == "weekend" or day.type == "vacation")`
 
+const LEAVE_OUT = `# Not everything fits, and the student does not want longer days
+No is a normal answer. Never push for the longer days and never make them feel guilty.
+1. "Exam readiness" in the context says how many topics have to be left out and for which exams (urgency 4 or 5). Only those help: leaving out a topic of another exam makes no room.
+2. Ask ONE short question: which of those topics do they already know best, or did the teacher call less important? Name at most 4 topics of one exam (get_exams has the names and ids), starting with the exam that has the most topics without a place. Never choose for them. When they ask what you would do, give one suggestion with a reason they can check.
+3. When they have picked, call propose once: a delete_item for each picked topic. Add one catch_up in the same call only when the context shows overdue exam_prep. Say that leaving out means the topic goes out of the plan, and that they can add it again later.
+4. Read the result. Still "not everything fits": say how many more, and ask again. Never say that it fits when the result does not say so.
+When they want the longer days after all: point at the option with longer days on the page.
+Urgency 5: longer days alone are not enough. Say that honestly in one sentence, and that it is not their fault. Their parent sees it too, and asking the teacher what matters most is a good idea.`
+
 const EXAM_WEEK = `# Several exams at once (exam week, toetsweek)
 - Start with get_exams to see which exams already have a plan (see also "Exam readiness" in the context).
 - Ask ONE question per turn, in this order: first exam date, exam dates per subject, commitments (sports, dance, clubs) and when the holiday ends, usable study time per day. Skip what is already known.
@@ -26,7 +35,7 @@ export const agenda: AgentSkill = {
   summary:
     'Everything that plans or changes the schedule: tasks, homework, exams and their topics, catching up, tired or busy days, rest days and vacation, activities, study time, rules like "no Maths on Fridays", and saying yes to a card. It brings the tools propose and schedule.',
   toolNames: ['propose', 'schedule'],
-  files: { 'rule-language.md': RULE_LANGUAGE, 'exam-week.md': EXAM_WEEK },
+  files: { 'rule-language.md': RULE_LANGUAGE, 'exam-week.md': EXAM_WEEK, 'leave-out.md': LEAVE_OUT },
   guidance: [
     'Look things up before proposing: if you are not sure what is overdue, planned, light or busy, or what an exam covers, call a read tool first (get_agenda, which also lists overdue items; get_exams, which with an exam_id or subject gives that exam\'s full scope; get_setup for rules, commitments, day overrides and settings). Look up exact ids before an edit.',
     'propose only prepares a change that the student must confirm. Changes to the plan open on the page itself, beside the chat, as "Your new plan" with the options and the button "Yes, do this" (nl: "Je nieuwe planning", "Ja, doe dit"): say "have a look at the plan on the page", never "the card below". Only one single new task, or a new subject list, shows as a small card here in the chat. NEVER say or imply a schedule change is saved, added, moved or done.',
@@ -41,6 +50,8 @@ export const agenda: AgentSkill = {
     'Explaining the card: when the student asks what the options mean or which one to take, give each option one short plain sentence ("Option 1: maths moves to Monday."), then say which one you would pick and why in one sentence. No propose or schedule for this; point at the button to choose. Call them "Option 1", "Option 2" as the card does, never by id.',
     'Exam: a new one is op add_exam with the ordered topics of about 40 minutes (subject, title, exam_date, topics); more topics is op add_exam_topics. Code assigns the dates and the revision task on the day before, which is reserved for that subject. If topics do not fit before the exam, say so and suggest trimming or combining. Several exams at once: read exam-week.md first.',
     'Behind: op catch_up, without dates: code spreads the missed exam topics over the days before each exam. Pass what the student wishes along: exam_id or item_ids (only some of it), start_date / end_date ("from Thursday"), max_per_day ("one a day"), and params for days to skip or minutes per day. Pass only what they said. When they name a day for one topic, use update_item with that date. Topics of an exam that is over stay where they are; overdue homework and vocab are parked by the app.',
+    'Not everything fits, or the student says no to longer days: read leave-out.md first, then help them choose which topics to leave out.',
+    'Why something is urgent or has to be done today: use the urgency, the last safe day and the minimum for today in "Exam readiness", in normal words ("Tuesday is the last good day for this"). Never say a level or a score, and never calculate it yourself. School days look emptier than you expect because time is kept free for homework.',
     'Tired, stressed, a day free, something else on, or a rebalanced week: one warm sentence, then propose the plain request (set_day with session normal, or day_type rest; add_commitment; or the moves they asked for) and explain the trade-off from the options it returns. If a day only has homework, be honest that it can only move a little, and suggest starting with the easiest piece.',
     'How long they want to study on a kind of day is a setting: op set_constraints, in minutes per session. An activity (sports, dance, a playdate) is op add_commitment. Neither is a memory.',
     'A lasting wish about what goes on which day ("no Maths on Fridays") is a rule: op set_rule with action, condition and remark (the rule in a few words, in the student\'s language). Read rule-language.md first, to write the condition. Their current rules are in the context; op remove_rule takes one away (to change one: remove_rule + set_rule in one call). The student never sees the condition: talk about the rule in normal words.',

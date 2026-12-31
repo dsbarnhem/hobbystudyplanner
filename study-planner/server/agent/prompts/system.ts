@@ -1,7 +1,7 @@
 import { skillsPromptText } from '../skills'
 
 /** Bump on every prompt change; logged with each reply so behavior changes can be traced. */
-export const PROMPT_VERSION = '2026-12-30.1'
+export const PROMPT_VERSION = '2026-12-31.1'
 
 /** Blocks the app fills in from code, so an edited prompt never freezes them. */
 export const PROMPT_BLOCKS = { '{{SKILLS}}': skillsPromptText } as const

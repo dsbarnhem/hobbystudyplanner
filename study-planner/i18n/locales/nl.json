@@ -301,7 +301,9 @@
         "hideDetails": "Verberg per dag",
         "check": "Even checken",
         "leviThinking": "Levi kijkt naar je keuzes…",
-        "explainAsk": "Kun je elke optie simpel uitleggen en zeggen welke jij zou kiezen? Antwoord met één korte alinea per optie, elk beginnend met \"Optie 1:\", \"Optie 2:\" enzovoort, en niets vóór de eerste."
+        "explainAsk": "Kun je elke optie simpel uitleggen en zeggen welke jij zou kiezen? Antwoord met één korte alinea per optie, elk beginnend met \"Optie 1:\", \"Optie 2:\" enzovoort, en niets vóór de eerste.",
+        "leaveOut": "Liever geen langere dagen? Kies met Levi",
+        "leaveOutAsk": "Dat is oké! Dan laten we een paar onderwerpen weg. Welke ken je al het best, of vond je docent minder belangrijk?"
       },
       "changesTitle": "Levi stelt deze wijzigingen voor",
       "applyChanges": "{count} wijziging(en) toepassen",

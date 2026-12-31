@@ -5,6 +5,7 @@ import { dayInfo, isNoStudyDay, isOverdue, itemsOn, overdueItems } from '../../s
 import { dayBudgetMinutes, dayLoadMinutes, resolveSettings, revisionDates } from '../../shared/utils/workload'
 import { noteOf } from '../../shared/utils/notes'
 import { computeStreak } from '../../shared/utils/streak'
+import { planFit, type PlanFit } from '../../shared/utils/plan-fit'
 import { examInsights } from '../../shared/utils/insights'
 import type { OpenProposal } from './types'
 import type { UiContext, UiRefs } from '../../shared/utils/ui-context'
@@ -35,6 +36,22 @@ export function profileText(profile: StudentProfile, memories: StudentMemory[] =
     }
   }
   return lines.join('\n')
+}
+
+const LEVELS = ['', 'on time', 'soon', 'today', 'fits only with longer days', 'does not fit, not even with longer days']
+
+/** What the engine says about room and urgency. Levi explains this and never works it out himself. */
+function fitLines(fit: PlanFit, s: ScheduleSnapshot): string[] {
+  const name = (id: number) => `"${s.items.find((i) => i.id === id)?.topicOrSection ?? ''}" (#${id})`
+  return [
+    ...fit.exams.map((f) => {
+      const e = s.exams.find((x) => x.id === f.examId)!
+      return `- ${e.subject} #${e.id}: ${daysBetween(s.today, e.examDate)}d left, ${f.open} topic(s) open, urgency ${f.level} of 5 (${LEVELS[f.level]})${f.lastSafeDay ? `, last safe day to do the next topic ${f.lastSafeDay}` : ''}${f.noRoom ? `, ${f.noRoom} without a place in normal study time` : ''}${f.noRoomLongest ? `, ${f.noRoomLongest} without a place even with longer days` : ''}`
+    }),
+    `- Today: ${fit.minimumToday ? `at least ${fit.minimumToday} exam topic(s) have to be done` : 'no exam topic has to be done'}${fit.onlyToday.length ? `. Can be done on no other day: ${fit.onlyToday.map(name).join(', ')}` : ''}`,
+    ...(fit.longerDays.length ? [`- Longer days that would help (total study minutes): ${fit.longerDays.map((d) => `${d.date} ${d.total}${d.exception ? ' (rare exception, more than 4 hours)' : ''}`).join(', ')}`] : []),
+    ...(fit.leaveOut ? [`- Without longer days, about ${fit.leaveOut} topic(s) have to be left out, from the exams with urgency 4 or 5`] : [])
+  ]
 }
 
 export function scheduleSummaryText(snapshot: ScheduleSnapshot): string {
@@ -100,7 +117,13 @@ export function scheduleSummaryText(snapshot: ScheduleSnapshot): string {
   const insights = examInsights(snapshot)
   lines.push('', '## Exam readiness')
   if (insights.length === 0) lines.push('- no upcoming exams')
+  const fit = planFit(snapshot)
+  if (fit) lines.push(...fitLines(fit, snapshot))
   for (const x of insights) {
+    if (fit) {
+      if (x.noPlan) lines.push(`- ${x.subject} #${x.id}: ${x.daysLeft}d left, NO PLAN`)
+      continue
+    }
     lines.push(
       `- ${x.subject} #${x.id}: ${x.daysLeft}d left, ${x.prepRemaining} left vs room for ~${x.roomSlots} sessions, risk ${x.risk}${x.overdue ? `, ${x.overdue} overdue` : ''}${x.noPlan ? ', NO PLAN' : ''}`
     )
@@ -108,7 +131,12 @@ export function scheduleSummaryText(snapshot: ScheduleSnapshot): string {
 
   const signals: string[] = []
   for (const x of insights) if (x.noPlan) signals.push(`${x.subject} exam on ${x.examDate} has no study plan yet`)
-  for (const x of insights) if (x.risk !== 'ok' && !x.noPlan) signals.push(`${x.subject} exam is ${x.risk === 'at_risk' ? 'AT RISK (not enough room before the exam)' : 'tight'} (${x.prepRemaining} left, room for ~${x.roomSlots} sessions)`)
+  if (fit) {
+    const names = (risk: string) => insights.filter((x) => x.risk === risk).map((x) => x.subject).join(', ')
+    if (names('at_risk')) signals.push(`does NOT fit, not even with longer days: ${names('at_risk')}`)
+    if (names('tight')) signals.push(`fits only with longer days: ${names('tight')}`)
+  }
+  for (const x of insights) if (!fit && x.risk !== 'ok' && !x.noPlan) signals.push(`${x.subject} exam is ${x.risk === 'at_risk' ? 'AT RISK (not enough room before the exam)' : 'tight'} (${x.prepRemaining} left, room for ~${x.roomSlots} sessions)`)
   if (movable > 0) signals.push(`${movable} overdue exam_prep item(s) could be rescheduled`)
   const tmr = addDays(today, 1)
   const stranded = snapshot.items.filter((i) => i.kind === 'exam_prep' && i.status === 'pending' && i.scheduledDate >= today && isNoStudyDay(i.scheduledDate, snapshot)).length

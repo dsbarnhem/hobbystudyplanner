@@ -219,7 +219,7 @@ const ERROR_TEXT: Record<string, string> = {
 }
 
 /** Words that make it plausible the student wants something gone (EN + NL). */
-const REMOVAL_WORDS = /\b(delet|remov|cancel|drop|scrap|get rid|take\b.{0,30}\b(out|off)|no longer|not happening|replace|swap|verwijder|weg|haal|geannuleerd|afgelast|gaat niet door|vervalt|schrap|niet meer|vervang)/i
+const REMOVAL_WORDS = /\b(delet|remov|cancel|drop|scrap|get rid|leav(?:e|ing)\b.{0,60}\bout|left out|sla\b.{0,60}\bover|overslaan|take\b.{0,30}\b(out|off)|no longer|not happening|replace|swap|verwijder|weg|haal|geannuleerd|afgelast|gaat niet door|vervalt|schrap|niet meer|vervang)/i
 
 class OpError extends Error {
   constructor(public code: string, message?: string) {

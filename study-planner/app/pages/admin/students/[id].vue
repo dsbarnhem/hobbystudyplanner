@@ -35,6 +35,7 @@ const share = (done: number, total: number) => (total ? `${done} of ${total} (${
       <section class="card space-y-4">
         <h2 class="text-lg font-bold">Upcoming exams</h2>
         <p v-if="!s.exams.length" class="text-sm text-slate-500">No upcoming exams.</p>
+        <AdminFit v-if="s.fit" :fit="s.fit" :exams="s.exams" />
         <div v-for="e in s.exams" :key="e.id" class="space-y-1">
           <AdminExam :exam="e" />
           <details v-if="s.examTasks[e.id]?.length">

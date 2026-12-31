@@ -23,6 +23,7 @@ const { data: students, error, load } = useAdminLoad(async () => (await listStud
           <div class="rounded-2xl bg-slate-50 p-2"><dd class="text-lg font-bold">{{ s.streak }}</dd><dt class="text-xs text-slate-600">day streak</dt></div>
         </dl>
         <p v-if="!s.exams.length" class="text-sm text-slate-500">No upcoming exams.</p>
+        <AdminFit v-if="s.fit" :fit="s.fit" :exams="s.exams" />
         <AdminExam v-for="e in s.exams" :key="e.id" :exam="e" />
         <p class="mt-auto text-sm text-slate-600">{{ s.lastChat ? `Last chat with Levi ${formatTime(s.lastChat)}` : 'No chats with Levi' }}</p>
         <NuxtLink :to="`/admin/students/${s.id}`" class="btn btn-soft">Details<span class="sr-only"> of {{ s.name }}</span></NuxtLink>

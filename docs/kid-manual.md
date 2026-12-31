@@ -80,6 +80,7 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | Ask or change anything | Click Levi → type, e.g. "Move maths to Friday" | ✅ |
 | Talk to Levi | **🎤 Speak** above the text box → talk → **⏹ Stop** → check the words → send | ✅ |
 | Accept a new plan (yours or Levi's) | It opens on the page: pick an option → **Yes, do this**. Not now? **Look at it later** | ✅ |
+| Say no to longer days (new engine) | On the plan: **💬 No longer days? Choose with Levi** → tell Levi which topics you already know best → check the new plan → **Yes, do this** | ✅ |
 | Start over | **New chat** → **Yes, start fresh** | ✅ |
 | Read an old chat | Clock icon | ⚠️ icon only |
 

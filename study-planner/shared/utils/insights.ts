@@ -1,5 +1,6 @@
 import type { IsoDate, ScheduleSnapshot } from '../types/planner'
 import { addDays, daysBetween } from './dates'
+import { planFit } from './plan-fit'
 import { isOverdue } from './rules'
 import { dayFreeSlots } from './workload'
 
@@ -32,6 +33,7 @@ export function examInsights(snapshot: ScheduleSnapshot): ExamInsight[] {
     .filter((e) => e.examDate >= today)
     .sort((a, b) => a.examDate.localeCompare(b.examDate) || a.id - b.id)
 
+  const fit = planFit(snapshot)
   return exams.map((e) => {
     const prep = snapshot.items.filter((i) => i.examId === e.id && (i.kind === 'exam_prep' || i.kind === 'revision'))
     const notDone = prep.filter((i) => i.status !== 'done')
@@ -43,7 +45,10 @@ export function examInsights(snapshot: ScheduleSnapshot): ExamInsight[] {
     const remaining = notDone.length
     const noPlan = prep.length === 0
     let risk: ExamRisk = 'ok'
-    if (remaining > roomSlots) risk = 'at_risk'
+    if (fit) {
+      const level = fit.exams.find((x) => x.examId === e.id)?.level ?? 1
+      risk = level === 5 ? 'at_risk' : level === 4 ? 'tight' : 'ok'
+    } else if (remaining > roomSlots) risk = 'at_risk'
     else if (remaining > roomSlots * 0.7 || (overdue > 0 && daysLeft <= 7)) risk = 'tight'
     return {
       id: e.id, subject: e.subject, title: e.title, examDate: e.examDate, daysLeft,

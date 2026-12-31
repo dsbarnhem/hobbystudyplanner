@@ -79,7 +79,7 @@ The system prompt holds only what every chat needs (tone, language, safety, "nev
 
 | Skill | Holds | Tools only it has | The app switches it on |
 |---|---|---|---|
-| `agenda` | planning policy, the facts in `ontology.ts`; files `rule-language.md`, `exam-week.md` | `propose`, `schedule` | on Home, Calendar and Exams, with an open card, at a check-in |
+| `agenda` | planning policy, the facts in `ontology.ts`; files `rule-language.md`, `exam-week.md`, `leave-out.md` | `propose`, `schedule` | on Home, Calendar and Exams, with an open card, at a check-in |
 | `notes` | read, write and quiz | `draft_note` | on Notes and in an open notebook |
 | `revision-summary` | one summary of a whole test | none | never |
 | `app-help` | where everything is and which button to press, with the texts from `i18n/locales` | none | on Settings |

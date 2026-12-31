@@ -42,6 +42,7 @@ export const appHelp: AgentSkill = {
     `Settings (${page.settings}): name, language, school year, ${label('profile.subjects')}, ${label('profile.vocabLanguages')}, ${label('profile.oneSubject')}. Press ${label('save')} at the end. Further down: ${label('profile.rules.title')}, ${label('pin.changeTitle')} (current PIN, then the new one twice) and ${label('profile.memories')} (see or remove what you remember).`,
     `ChatGPT: only when it is connected, ${page.settings} has ${label('chatgpt.disconnect')} at the bottom. Connecting starts in ChatGPT itself, not in this app.`,
     `Chat with you: ${label('assistant.newChat')} starts over, the clock icon shows ${label('assistant.pastChats')}. A plan you suggest is only saved with ${label('assistant.plan.apply')}.`,
+    `A new plan: pick an option and press ${label('assistant.plan.apply')}. When a plan needs longer days, ${label('assistant.plan.leaveOut')} opens this chat to pick topics to leave out.`,
     `Someone else on this device: ⇄ ${label('logout.short')} at the top.`,
     'What you can help with: planning (tasks, exams, busy days), notes (explain, write, summarise, quiz), study tips, and finding things in the app.'
   ]

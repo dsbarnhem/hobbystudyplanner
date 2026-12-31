@@ -1,6 +1,7 @@
 import type { IsoDate, ScheduleSnapshot, StudyItem } from '#shared/types/planner'
 import { addDays, weekday } from '#shared/utils/dates'
 import { examInsights, type ExamInsight } from '#shared/utils/insights'
+import { planFit, type PlanFit } from '#shared/utils/plan-fit'
 import { itemsOn, overdueItems } from '#shared/utils/rules'
 import { computeStreak } from '#shared/utils/streak'
 
@@ -17,6 +18,8 @@ export interface StudentReport {
   streak: number
   today: { total: number; done: number }
   exams: ExamInsight[]
+  /** Null for a student on the old engine. */
+  fit: PlanFit | null
   overdue: ReportTask[]
   /** Oldest first, the last one is this week so far. */
   weeks: ReportWeek[]
@@ -32,6 +35,7 @@ export function studentReport(s: ScheduleSnapshot): StudentReport {
     streak: computeStreak(s.items, s.today, s.overrides),
     today: { total: now.length, done: done(now) },
     exams: examInsights(s),
+    fit: planFit(s),
     overdue: overdueItems(s).map(task),
     weeks: Array.from({ length: WEEKS }, (_, n) => {
       const from = addDays(monday, (n - WEEKS + 1) * 7)

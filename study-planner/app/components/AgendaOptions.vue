@@ -4,7 +4,7 @@ import type { AgendaOption } from '#shared/utils/engine'
 
 // The options of the open proposal (04-components.md), the same for a change by the student and one by Levi.
 const { t } = useI18n()
-const { today, activeProposal, answerProposal, dismissProposal } = usePlanner()
+const { today, activeProposal, answerProposal, dismissProposal, agentEnabled, assistantOpen, chatLog } = usePlanner()
 const { lineText, warningTexts, shownChanges } = useAgendaText()
 const levi = useLeviExplain()
 
@@ -29,6 +29,16 @@ const byHand = computed(() => activeProposal.value?.source === 'human')
 
 /** Levi's words replace the change lists (for the student's own changes, where he explains). */
 const explained = (idx: number) => Boolean(byHand.value && (levi.loading.value || levi.perOption.value[idx] || levi.text.value))
+
+/** Not everything fits in normal time, and longer days are not a must: Levi helps to choose what to leave out. */
+const canLeaveOut = computed(() => agentEnabled.value && sortedOptions.value.some((o) => o.impact?.longerDays?.length || o.warnings.some((w) => w.code === 'doesnt_fit')))
+
+/** Opens the chat with his question in it. AI only runs when the student answers. */
+function chooseWithLevi() {
+  const text = t('ui.assistant.plan.leaveOutAsk')
+  if (chatLog.value.at(-1)?.text !== text) chatLog.value.push({ role: 'assistant', text })
+  assistantOpen.value = true
+}
 
 const SHORT_LINES = 2
 /** What every option does (usually the request itself): shown once above the options, not on each card. */
@@ -139,6 +149,7 @@ function submitDate() {
       <button v-if="selectedOption" class="btn btn-primary !min-h-11 w-full" type="button" :disabled="busy" @click="answerProposal({ option: selectedOption })">
         {{ t('ui.assistant.plan.apply') }}
       </button>
+      <button v-if="canLeaveOut" class="btn btn-soft !min-h-11 w-full" type="button" :disabled="busy" @click="chooseWithLevi">💬 {{ t('ui.assistant.plan.leaveOut') }}</button>
     </template>
 
     <p v-if="error" class="font-medium text-rose-700 dark:text-rose-300" role="alert">{{ error }}</p>
