@@ -7,6 +7,7 @@ import { noteOf } from '../../shared/utils/notes'
 import { computeStreak } from '../../shared/utils/streak'
 import { planFit, type PlanFit } from '../../shared/utils/plan-fit'
 import { examInsights } from '../../shared/utils/insights'
+import { openPicksText } from './leave-out'
 import type { OpenProposal } from './types'
 import type { UiContext, UiRefs } from '../../shared/utils/ui-context'
 
@@ -228,5 +229,7 @@ export function buildContextText(
   const ui = uiContextText(uiContext, snapshot)
   if (ui) parts.push('', ui)
   if (card) parts.push('', card)
+  const picks = openPicksText(openProposal, snapshot)
+  if (picks) parts.push('', picks)
   return parts.join('\n')
 }

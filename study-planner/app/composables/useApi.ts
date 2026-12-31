@@ -84,6 +84,8 @@ export interface CopilotReply {
 /** The proposal card on screen, as the student reads it. Sent with every chat message so Levi can apply it on request. */
 export interface OpenProposal {
   options: { id: string; recommended: boolean; lines: string[]; warnings: string[] }[]
+  /** Tasks this plan removes, so Levi keeps earlier picks when the student picks more. */
+  leftOut?: number[]
 }
 
 export interface ChatSummary {

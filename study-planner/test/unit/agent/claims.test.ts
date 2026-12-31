@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimsDone } from '../../../server/agent/claims'
+import { claimsDone, claimsLeftOut } from '../../../server/agent/claims'
 import { runLevi } from '../../../server/agent/levi'
 import { ON_HOME } from './mock-llm'
 import { executeTool } from '../../../server/agent/tools'
@@ -18,9 +18,7 @@ describe('claimsDone', () => {
     'Ik heb de oefentoetsen doorgeschoven naar morgen.',
     'Het is verplaatst.',
     "I've adjusted your school days to 40 minutes.",
-    'Ik heb het oefenen wat lichter gemaakt.',
-    'Top, hoofdstuk 11 is weggehaald! Er moeten er nog een paar uit.',
-    'Great, those five topics are removed.'
+    'Ik heb het oefenen wat lichter gemaakt.'
   ])('claim: %s', (text) => expect(claimsDone(text)).toBe(true))
 
   it.each([
@@ -32,11 +30,28 @@ describe('claimsDone', () => {
     'Ik heb een plan voor je klaargezet. Druk op Opslaan.',
     'Ik heb nog niets verplaatst.',
     'Er is nog niets opgeslagen.',
-    'Zal ik het naar zaterdag verplaatsen?',
+    'Zal ik het naar zaterdag verplaatsen?'
+  ])('no claim: %s', (text) => expect(claimsDone(text)).toBe(false))
+})
+
+describe('claimsLeftOut', () => {
+  it.each([
+    'Top, hoofdstuk 11 is weggehaald! Er moeten er nog een paar uit.',
+    'Dat kan ik niet helemaal voor je bepalen, maar bij Frans hebben we al hoofdstuk 11 weggelaten.',
+    'Nee, we zijn er bijna! We hebben hoofdstuk 11 van Frans al weggelaten, maar er moeten er nog een paar weg.',
+    'Great, those five topics are removed.',
+    "We've already left out chapter 11."
+  ])('claim: %s', (text) => expect(claimsLeftOut(text)).toBe(true))
+
+  it.each([
     'Als hoofdstuk 11 is weggehaald, moeten er nog 17 uit.',
     'Hoofdstuk 11 is nog niet weggehaald.',
-    'Ik kan hoofdstuk 11 weglaten. Dan moeten er nog 17 uit.'
-  ])('no claim: %s', (text) => expect(claimsDone(text)).toBe(false))
+    'We hebben nog niets weggelaten.',
+    'Ik kan hoofdstuk 11 weglaten. Dan moeten er nog 17 uit.',
+    'Zullen we hoofdstuk 12 van Frans er ook af halen?',
+    "We haven't left out anything yet.",
+    'Those 5 topics only go out when you say yes.'
+  ])('no claim: %s', (text) => expect(claimsLeftOut(text)).toBe(false))
 })
 
 const profile = { name: 'Sam', schoolYear: '3 havo', locale: 'en' as const, subjects: ['Maths'], notes: '' }

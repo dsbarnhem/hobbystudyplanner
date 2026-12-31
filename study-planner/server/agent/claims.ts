@@ -12,13 +12,25 @@ const PATTERNS = [
   new RegExp(`\\b(?:it(?:['’]s| is| has been)|has been|have been)\\s+(?:${DONE_EN})\\b`, 'i'),
   /\balready\s+saved\b/i,
   new RegExp(`\\b(?:ik heb|heb ik)\\b(?![^.!?]*\\b(?:niets|niks|niet|geen)\\b)[^.!?]{0,80}\\b(?:${DONE_NL})\\b`, 'i'),
-  new RegExp(`\\b(?:het|dit|alles) is (?:${DONE_NL})\\b`, 'i'),
-  // "Hoofdstuk 11 is weggehaald!", with the topic as the subject. Not "als ... is weggehaald" or "nog niet".
-  /(?:^|[.!?,]\s*)(?!(?:als|zodra|wanneer|if|once|when)\b)(?:(?!\b(?:als|zodra|wanneer|if|once|when|niet|niets|niks|geen|not|nothing|none)\b)[^.!?,]){1,80}\b(?:is|zijn|are)\s+(?:nu\s+|now\s+)?(?:weggehaald|verwijderd|geschrapt|weggelaten|eruit|removed|deleted|left out)\b/i
+  new RegExp(`\\b(?:het|dit|alles) is (?:${DONE_NL})\\b`, 'i')
 ]
 
 export function claimsDone(text: string): boolean {
   return PATTERNS.some((re) => re.test(text))
+}
+
+const GONE = 'weggehaald|verwijderd|geschrapt|weggelaten|eruit(?:\\s+gehaald)?|removed|deleted|left out|taken out|dropped'
+const NOT_YET = '\\b(?:als|zodra|wanneer|if|once|when|niet|niets|niks|geen|not|nothing|none|pas)\\b|n[\'’]t\\b'
+const LEFT_OUT = [
+  // "Hoofdstuk 11 is weggehaald!", "Those topics are already left out."
+  new RegExp(`\\b(?:is|zijn|are)\\s+(?:nu\\s+|al\\s+|now\\s+|already\\s+)?(?:${GONE})\\b`, 'i'),
+  // "We hebben hoofdstuk 11 al weggelaten", "bij Frans hebben we al hoofdstuk 11 weggelaten", "we've left out chapter 11"
+  new RegExp(`\\b(?:(?:we|wij|ik|je|jij) (?:hebben|heb|hebt)|(?:hebben|heb) (?:we|wij|ik|je|jij)|(?:we|i|you)(?:['’]ve| have))\\b.{0,80}\\b(?:${GONE})\\b`, 'i')
+]
+
+/** Says that topics are out of the plan. Untrue while the plan with those picks waits for a yes, true after it, so only check it then. */
+export function claimsLeftOut(text: string): boolean {
+  return text.split(/[.!?,;\n]+/).some((part) => !new RegExp(NOT_YET, 'i').test(part) && LEFT_OUT.some((re) => re.test(part)))
 }
 
 /** The model's own reasoning or our instructions, instead of an answer to the student. */

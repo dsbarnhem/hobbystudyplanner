@@ -135,6 +135,7 @@ How it works:
 - `shared/utils/plan-fit.ts` holds the facts: per exam the urgency level, last safe day and topics without a place, the longer days that would help, and how many topics to leave out without them. Levi's context, the admin and `examInsights` all use it.
 - **Leaving out** means the topic is removed from the plan, after the student picked it and said yes. Only parking it would bring it back in "Catch me up" every day. The student can add it again.
 - **The button** "No longer days? Choose with Levi" on the plan screen puts Levi's question in the chat. AI only runs when the student answers. Levi's steps are in `leave-out.md` of the skill `agenda`.
+- **Until the student says yes** (`server/agent/leave-out.ts`): the app sends the picked topics along with every chat message. Levi then gets the number that still doesn't fit after those picks, earlier picks stay on the card when the student picks more, and "already left out" is rewritten. One card holds 20 changes. With more, the student first says yes to the open card.
 - **On the dashboard** (`AdminFit.vue`), a red block for exams that don't fit stays as long as they don't fit. It has no **Seen** button, and needs no table.
 
 ### Step 7: try it out

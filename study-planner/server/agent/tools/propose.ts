@@ -16,6 +16,7 @@ import { overdueExamPrep } from '../../../shared/utils/home'
 import { spreadOverDays } from '../../../shared/utils/reshuffle'
 import { isRequested } from '../../../shared/utils/hand-edit'
 import { findFirstFreeDate } from '../../../shared/utils/slots'
+import { openPicks, picksIn } from '../leave-out'
 import { defineTool, fail, isoDateArg } from './define'
 
 const MAX_TOPICS = 30
@@ -332,9 +333,11 @@ export const proposeChanges = defineTool({
   schema: z.object({
     changes: z.array(opSchema).min(1).max(MAX_CHANGES).describe('Ops in the order they should apply'),
     params: paramsSchema.optional().describe('One-request limits ("not Saturday"). Never saved; a lasting wish is set_rule.'),
+    put_back: z.array(z.number().int().positive()).max(30).optional().describe('Ids of topics picked to leave out on the open card that the student wants to keep after all'),
     direct: z.boolean().optional().describe('true only when the student insisted on a direct granular edit ignoring soft rules')
   }),
-  run: ({ changes, params: rawParams, direct }, { snapshot, profile, studentSaid }) => {
+  run: ({ changes: asked, params: rawParams, put_back: putBack = [], direct }, { snapshot, profile, studentSaid, openProposal }) => {
+    let changes = asked
     const subjectOp = changes.findIndex((c) => c.op === 'update_subjects')
     if (subjectOp >= 0) {
       if (changes.length > 1) {
@@ -348,6 +351,16 @@ export const proposeChanges = defineTool({
         return fail('delete_not_asked', 'The student did not ask to remove anything, so nothing can be deleted. Change what is there, or ask them in one short question what they want gone.', { op_index: idx })
       }
     }
+    // A new card replaces the open one. Topics picked there and not saved yet come along, or they would silently stay in the plan.
+    const pickedNow = changes.flatMap((c) => (c.op === 'delete_item' && c.item_id ? [c.item_id] : []))
+    const examsGone = changes.flatMap((c) => (c.op === 'delete_exam' ? [c.exam_id] : []))
+    const kept = pickedNow.length || putBack.length
+      ? openPicks(openProposal, snapshot).filter((id) => !pickedNow.includes(id) && !putBack.includes(id) && !examsGone.includes(snapshot.items.find((i) => i.id === id)!.examId ?? undefined))
+      : []
+    if (kept.length && changes.length + kept.length > MAX_CHANGES) {
+      return fail('card_full', `The open card already leaves out ${kept.length} topics, and one card holds ${MAX_CHANGES} changes. Nothing was proposed. Ask the student to say yes to the open card first; the rest comes after that.`)
+    }
+    changes = [...changes, ...kept.map((item_id) => ({ op: 'delete_item' as const, item_id }))]
     const locale = profile.locale
     const params = toProposeParams(rawParams, direct)
     const hasParams = Object.keys(params).length > 0
@@ -485,7 +498,7 @@ export const proposeChanges = defineTool({
     }))
 
     // After leaving topics out: does the rest fit now? Levi may not guess that.
-    const fit = proposed.some((c) => c.op === 'delete_item') ? planFit({ ...after, newEngine: snapshot.newEngine }) : null
+    const fit = picksIn(proposed, snapshot).length ? planFit({ ...after, newEngine: snapshot.newEngine }) : null
 
     const only = changes.length === 1 ? changes[0]! : undefined
     const added = proposed[0]
@@ -520,6 +533,7 @@ export const proposeChanges = defineTool({
         impact: impact.map(impactForModel),
         agenda_check: agendaCheck,
         options,
+        ...(kept.length ? { kept_from_open_card: kept.length, kept_note: 'Topics the student picked before are on this card too.' } : {}),
         ...(fit ? { still_to_leave_out: fit.leaveOut, still_note: fit.leaveOut ? 'Without longer days, this many topics still do NOT fit after this change. Tell the student this number, not "a few".' : 'After this change everything that is left fits in normal study time.' } : {}),
         ...(unplaced.length ? { unplaced_topics: unplaced, unplaced_note: 'No allowed day before the exam for these topics within the limits you gave. Tell the student.' } : {}),
         ...(leftForLater ? { left_for_later: leftForLater, left_note: 'More missed topics than one card can hold: these come after this card is saved.' } : {}),

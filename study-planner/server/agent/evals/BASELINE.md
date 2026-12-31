@@ -50,4 +50,9 @@ Not 3 of 3:
 - Good: picked exactly the 5 topics of French chapter 11, chose nothing by himself, asked one short question.
 - Wrong: "hoofdstuk 11 is weggehaald!" while nothing was saved. Now caught in `claims.ts`.
 - Vague: "nog een paar" while 17 were left. The result now asks for the number. Not measured again.
-- Not measured: "kies jij maar" and "past alles nu?".
+
+The other two messages, after the fixes, once: 10 requests, $0.024 (2 of the 10 were the harness summarising the chat). Message 1 was replayed from a script.
+
+- "Weet ik niet, kies jij de rest maar": good. Did not choose, gave one suggestion as a question, proposed nothing.
+- "Past alles nu dan?": honest "Nee", but "bijna" and "een paar" while 17 were left. The number is only in the tool result of the turn before; the context still counts from the saved plan (22).
+- Both answers say chapter 11 is "al weggelaten" while the card is still open. The guard only knows "ik heb", not "we hebben", and may not block it after a real save.

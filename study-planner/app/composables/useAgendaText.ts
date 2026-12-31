@@ -34,7 +34,11 @@ export function useAgendaText() {
 
   /** The card as Levi gets it ("Card on the student's screen"): the same lines the student reads. */
   function describeOptions(options: AgendaOption[]): OpenProposal {
-    return { options: options.map((o) => ({ id: o.id, recommended: o.recommended, lines: o.changes.map(lineText), warnings: warningTexts(o) })) }
+    const leftOut = (options[0]?.changes ?? []).flatMap((c) => (c.op === 'delete_item' ? [c.itemId] : []))
+    return {
+      options: options.map((o) => ({ id: o.id, recommended: o.recommended, lines: o.changes.map(lineText), warnings: warningTexts(o) })),
+      ...(leftOut.length ? { leftOut: leftOut.slice(0, 100) } : {})
+    }
   }
 
   /** The lines worth reading: a cancelled vocab session is a few minutes of a study session, not a decision. */

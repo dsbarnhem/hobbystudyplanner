@@ -19,6 +19,8 @@ export type { ProposeParams }
 /** The options card currently on the student's screen, as the client describes it in the copilot request. */
 export interface OpenProposal {
   options: Array<{ id: 'a' | 'b' | 'c'; recommended: boolean; lines: string[]; warnings: string[] }>
+  /** Ids of the tasks this plan removes. Read with `openPicks`. */
+  leftOut?: number[]
 }
 
 /** The student said yes to an option on the open card. The client performs POST /api/agenda/schedule. */

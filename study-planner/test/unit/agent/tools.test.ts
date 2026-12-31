@@ -24,7 +24,7 @@ describe('registry and declarations', () => {
     const plan = decls.find((d) => d.name === 'propose')!
     const schema = plan.parametersJsonSchema as any
     expect(schema.type).toBe('object')
-    expect(Object.keys(schema.properties).sort()).toEqual(['changes', 'direct', 'params'])
+    expect(Object.keys(schema.properties).sort()).toEqual(['changes', 'direct', 'params', 'put_back'])
     expect(schema.required).toEqual(['changes'])
     const exams = decls.find((d) => d.name === 'get_exams')!.parametersJsonSchema as any
     expect(Object.keys(exams.properties).sort()).toEqual(['exam_id', 'subject'])

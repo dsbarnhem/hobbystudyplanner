@@ -47,7 +47,8 @@ const bodySchema = z
               warnings: z.array(z.string().max(400)).max(120)
             })
           )
-          .max(3)
+          .max(3),
+        leftOut: z.array(z.number().int().positive()).max(100).optional()
       })
       .optional(),
     /** What the student has on screen. Checked on its own (parseUiContext), so a bad one never blocks the question. */

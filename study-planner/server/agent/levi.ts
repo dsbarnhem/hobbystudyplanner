@@ -5,7 +5,8 @@
 import type { Content } from '@google/genai'
 import type { Locale } from '../../shared/types/planner'
 import { createAgent, describeLlmError, LOAD_SKILL, memoryStore, type AgentStore, type LlmClient, type Tool } from '../harness'
-import { claimsApplied, claimsDone, claimsNoteSaved, claimsSaving, DRAFT_READY, NO_CARD, NOTHING_CHANGED, promisesCard, REWRITE_AS_OFFER, REWRITE_AS_SAVING, REWRITE_FOR_STUDENT, REWRITE_WITHOUT_CARD, SAVING_NOW, showsInternals } from './claims'
+import { notLeftOutYet, openPicks, picksIn } from './leave-out'
+import { claimsApplied, claimsDone, claimsLeftOut, claimsNoteSaved, claimsSaving, DRAFT_READY, NO_CARD, NOTHING_CHANGED, promisesCard, REWRITE_AS_OFFER, REWRITE_AS_SAVING, REWRITE_FOR_STUDENT, REWRITE_WITHOUT_CARD, SAVING_NOW, showsInternals } from './claims'
 import { createLlm } from './llm'
 import { MAX_ACTIVE_SKILLS, MAX_CALLS_PER_STEP, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, MAX_STEPS, PLANNING_THINKING_LEVEL } from './config'
 import { buildContextText, lastMessageText } from './context'
@@ -171,6 +172,10 @@ export async function runLevi(input: LeviInput): Promise<LeviResult> {
     }
   }))
 
+  /** Topics to leave out that still wait for a yes: on the new card, or on the one on screen. */
+  const picks = () => (proposal ? picksIn(proposal.proposedChanges, ctx.snapshot) : openPicks(ctx.openProposal, ctx.snapshot))
+  const leftOutTooEarly = (text: string) => claimsLeftOut(text) && picks().length > 0
+
   /** Turns the model's text and whatever the tools produced into the reply the student sees. */
   const compose = (modelText: string): LeviResult => {
     // Proposals are re-checked against the deterministic rules before they can reach the UI.
@@ -197,10 +202,13 @@ export async function runLevi(input: LeviInput): Promise<LeviResult> {
     }
     // Last line of defence. (Without a proposal, a saved memory is something that really did happen.)
     if (applyOption) {
-      if (claimsApplied(replyText)) {
+      if (claimsApplied(replyText) || leftOutTooEarly(replyText)) {
         base.warnings.push('guardrail: replaced_done_claim')
         replyText = SAVING_NOW[locale]
       }
+    } else if (!violations.length && picks().length && (claimsDone(replyText) || leftOutTooEarly(replyText))) {
+      base.warnings.push('guardrail: replaced_done_claim')
+      replyText = notLeftOutYet(picks(), ctx.snapshot, locale)
     } else if (noteDraft && !safe) {
       if (claimsNoteSaved(replyText) || claimsSaving(replyText)) {
         base.warnings.push('guardrail: replaced_done_claim')
@@ -275,7 +283,7 @@ export async function runLevi(input: LeviInput): Promise<LeviResult> {
         base.warnings.push('guardrail: rewriting_card_promise')
         return { retry: REWRITE_WITHOUT_CARD }
       }
-      if (!(applyOption ? claimsApplied(text) : claimsDone(text))) return
+      if (!(applyOption ? claimsApplied(text) : claimsDone(text)) && !leftOutTooEarly(text)) return
       base.warnings.push('guardrail: rewriting_done_claim')
       return { retry: applyOption ? REWRITE_AS_SAVING : REWRITE_AS_OFFER }
     },
