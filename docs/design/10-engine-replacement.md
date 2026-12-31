@@ -108,14 +108,22 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 - The tests of easy home and the alert run on both engines.
 - Until step 5, Levi and the plan screen still use the old engine, also for a student who is switched on.
 
-### Step 5: everything that asks for a plan
+### Step 5: everything that asks for a plan (done)
 - New exam, new topics, another exam date, sports, a day off and catch up go through the new engine inside `propose`.
 - The plan screen shows at most 2 choices: the plan in normal time and, only when that doesn't fit, the plan with longer days. An exception day is always shown as such.
 - A waiting plan also becomes out of date when `no_homework` changes: add it to `fingerprint`. The old engine doesn't use it.
 - The first plan after switching on is made here too, with the same plan screen.
 - Dragging a task by hand still does exactly what the student asks.
 
-**Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren.
+How it works:
+- `propose` hands the request to `shared/utils/planner/propose.ts` for a student on the new engine. What both engines share is in `plan-options.ts`.
+- **Who picks the day:** the engine. A request without a day (catch up, "I didn't finish", a new topic) carries `anyDay` with the wishes (from, until, not on, most per day). A new exam or a new list of topics comes back with `days`, so what is saved is what was shown.
+- **What moves:** only what doesn't fit any more. Missed topics stay as they are until the student wants to catch up. A day that was already too long may stay that long.
+- **Longer days** are saved as extra minutes on that day.
+- **The first plan** waits behind the "See the plan" bar. `new_engine` holds `true` for the student until the yes, and `"planned"` after it. Turning the switch off and on asks again.
+- A new exam never gets a plan with topics left out. When it doesn't fit, not even with longer days, the student is told there is no room.
+
+**Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren. The test is in `test/unit/planner/propose.test.ts`: 60 made up plans.
 
 ### Step 6: Levi and admin
 - Levi gets the urgency level, last safe day and minimum as facts, so he can explain and never calculates himself. His skills `agenda` and `app-help` are updated.

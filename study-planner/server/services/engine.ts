@@ -2,6 +2,7 @@ import type { IsoDate, ProposedChange } from '#shared/types/planner'
 import { fingerprint, planSchedule, propose, type ProposeParams, type ProposeResult } from '#shared/utils/engine'
 import { ensureDefaultTasks, loadProfile, loadSnapshot } from '../utils/db'
 import { applySteps } from '../utils/mutations'
+import { firstPlanDone } from '../utils/switches'
 import type { ServiceResult } from './student'
 
 export async function proposeAgenda(
@@ -12,6 +13,8 @@ export async function proposeAgenda(
 ): Promise<ServiceResult<ProposeResult & { fingerprint: string }>> {
   const [snapshot, profile] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId)])
   const result = propose(changes, snapshot, params, { subjects: profile?.subjects, locale: profile?.locale ?? 'en' })
+  // The plan is already the best one: there is nothing to say yes to.
+  if (params.rebuild && result.status !== 'BLOCKED' && !result.options.length) await firstPlanDone(profileId)
   return { ok: true, data: { ...result, fingerprint: fingerprint(snapshot) } }
 }
 
@@ -20,7 +23,7 @@ export async function scheduleAgenda(
   today: IsoDate,
   changes: ProposedChange[],
   expectedFingerprint: string,
-  direct = false
+  { direct = false, rebuild = false }: { direct?: boolean; rebuild?: boolean } = {}
 ): Promise<ServiceResult<{ applied: number }>> {
   const [snapshot, profile] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId)])
   if (fingerprint(snapshot) !== expectedFingerprint) return { ok: false, error: 'agenda_changed' }
@@ -29,6 +32,7 @@ export async function scheduleAgenda(
   if (!res.ok) return { ok: false, error: res.error, index: res.index }
 
   await applySteps(profileId, res.plan.steps)
+  if (rebuild) await firstPlanDone(profileId)
   if (res.plan.steps.some((s) => s.kind === 'set_day' || s.kind === 'insert_exam' || s.kind === 'update_exam' || s.kind === 'set_constraints')) {
     const refreshed = await loadSnapshot(profileId, today)
     await ensureDefaultTasks(profileId, refreshed)

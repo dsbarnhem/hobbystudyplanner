@@ -3,7 +3,7 @@ import { weekday } from '../dates'
 
 // The planner decides on which day every exam topic goes, what has to be done today and how urgent a topic is.
 // Rules and calculations 1 to 7: docs/design/09-engine-rules.md. Pure: the same input always gives the same plan.
-// Not used by the app yet, see docs/design/10-engine-replacement.md.
+// Used for students on the new engine, see docs/design/10-engine-replacement.md.
 
 /** `revision` = minutes of the revision on the day before, when that is not the standard. */
 export interface PlannerExam { id: number; subject: string; date: IsoDate; revision?: number }

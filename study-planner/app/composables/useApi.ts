@@ -43,6 +43,8 @@ export interface InitData {
   agentEnabled?: boolean
   /** What the engine says about today. Null = this student has the normal home page. */
   easyDay?: EasyDay | null
+  /** The new engine has a first plan to say yes to. */
+  firstPlan?: boolean
 }
 
 export interface ProposedItem {
@@ -305,7 +307,7 @@ export function useApi() {
 
     agendaPropose: (changes: ProposedChange[], params?: ProposeParams) =>
       mutate<ProposeResult & { fingerprint: string }>('POST', '/api/agenda/propose', { changes, ...(params ? { params } : {}) }),
-    agendaSchedule: (b: { changes: ProposedChange[]; fingerprint: string; direct?: boolean }) =>
+    agendaSchedule: (b: { changes: ProposedChange[]; fingerprint: string; direct?: boolean; rebuild?: boolean }) =>
       mutate<{ applied: number }>('POST', '/api/agenda/schedule', b),
 
 

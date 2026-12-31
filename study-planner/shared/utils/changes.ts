@@ -1,5 +1,6 @@
 import type {
   DayType,
+  DraftStudyItem,
   EngineConstraints,
   Exam,
   IsoDate,
@@ -7,15 +8,16 @@ import type {
   ScheduleSnapshot,
   StudyItem,
   StudySession,
-  TaskKind
+  TaskKind,
+  TopicDays
 } from '../types/planner'
 import { breaksNeverRule } from './agenda'
 import { validateCondition } from './agenda-rules'
 import { dateRange } from './dates'
-import { distributeTopics, planWithRevision } from './exam-plan'
+import { addRevisionTask, distributeTopics, planWithRevision } from './exam-plan'
 import { appendToNote, MAX_NOTE_CHARS, noteOf, noteToText, noteTooLong } from './notes'
 import { colorForSubject } from './palette'
-import { clampItemMinutes, defaultMinutesForKind, isRevisionName, isStudyTopic, isVocabPracticeName } from './workload'
+import { clampItemMinutes, defaultMinutesForKind, isLanguageSubject, isRevisionName, isStudyTopic, isVocabPracticeName } from './workload'
 import { checkPlacement, defaultDayType, examById, findOverride, isNoStudyDay, type PlacementError } from './rules'
 
 // Pure validation + in-memory application of edits (tasks, exams, calendar days, subjects, rules).
@@ -211,7 +213,7 @@ export type ChangeStep =
   | { kind: 'update_exam'; exam: Exam; subjectChanged: boolean }
   | { kind: 'set_exam_scope'; examId: number; subject: string; items: Array<{ date: IsoDate; kind: TaskKind; topicOrSection: string; estMinutes: number }> }
   | { kind: 'delete_exam'; id: number }
-  | { kind: 'set_day'; dates: IsoDate[]; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean }
+  | { kind: 'set_day'; dates: IsoDate[]; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean; extraMinutes?: number }
   | { kind: 'rename_subject'; from: string; to: string; subjects?: string[] }
   | { kind: 'add_commitment'; commitment: { name: string; minutes: number; weekday: number | null; date: IsoDate | null } }
   | { kind: 'delete_commitment'; id: number }
@@ -226,8 +228,22 @@ export interface PlanContext {
   checkRules?: boolean
   /** Defaults to MAX_CHANGES. */
   maxChanges?: number
+  /** New engine: topics without a chosen day are left without one, for the planner. Never for saving. */
+  placeLater?: boolean
   /** Language of generated task names such as the revision session. Default 'en'. */
   locale?: string
+}
+
+/** The days the new engine picked. `placeLater`: it has not picked them yet. Undefined: the old engine picks them here. */
+const chosenDays = (days: TopicDays | undefined, ctx: PlanContext): TopicDays | undefined => days ?? (ctx.placeLater ? {} : undefined)
+
+const withDays = (topics: string[], days: TopicDays, snapshot: ScheduleSnapshot): DraftStudyItem[] =>
+  topics.map((name) => ({ topicOrSection: name, scheduledDate: days[lc(name)] ?? null, estMinutes: defaultMinutesForKind('exam_prep', snapshot.settings) }))
+
+function revisionWithDays(topics: string[], days: TopicDays, exam: { subject: string; title: string; examDate: IsoDate }, snapshot: ScheduleSnapshot, locale: string): { items: DraftStudyItem[] } {
+  // The planner adds these itself, see planWithRevision.
+  const own = topics.filter((name) => !isRevisionName(name) && !(isLanguageSubject(exam.subject) && isVocabPracticeName(name)))
+  return { items: addRevisionTask(withDays(own, days, snapshot), exam, snapshot, locale) }
 }
 
 export type PlanChangeResult =
@@ -315,14 +331,18 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
       if (e.color !== undefined && !COLOR_RE.test(e.color)) return bad('validation')
       if (e.examDate <= snapshot.today) return bad('exam_in_past')
       const topics = [...new Set(e.topics.map(clean).filter(Boolean))]
-      const draft = planWithRevision(topics, { subject, title, examDate: e.examDate }, snapshot, ctx.locale ?? 'en')
+      const days = chosenDays(e.days, ctx)
+      const draft = days
+        ? revisionWithDays(topics, days, { subject, title, examDate: e.examDate }, snapshot, ctx.locale ?? 'en')
+        : planWithRevision(topics, { subject, title, examDate: e.examDate }, snapshot, ctx.locale ?? 'en')
       // Code assigns every date. When a topic finds no day before the test the exam is not added half-way.
-      if (draft.items.some((i) => !i.scheduledDate || isNoStudyDay(i.scheduledDate, snapshot))) return bad('exam_no_room')
+      if (!ctx.placeLater && draft.items.some((i) => !i.scheduledDate || i.scheduledDate < snapshot.today || i.scheduledDate >= e.examDate || isNoStudyDay(i.scheduledDate, snapshot))) return bad('exam_no_room')
       const color = e.color ?? colorForSubject(subject)
       const examId = Math.min(0, ...snapshot.exams.map((x) => x.id)) - 1
       const firstItemId = Math.min(0, ...snapshot.items.map((i) => i.id)) - 1
       const rows = draft.items.map((i) => ({
-        date: i.scheduledDate!,
+        date: i.scheduledDate ?? snapshot.today,
+        placed: !!i.scheduledDate,
         kind: (i.kind ?? 'exam_prep') as TaskKind,
         topicOrSection: i.topicOrSection,
         estMinutes: clampItemMinutes(i.estMinutes ?? defaultMinutesForKind('exam_prep', snapshot.settings))
@@ -333,7 +353,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
         subject,
         kind: r.kind,
         topicOrSection: r.topicOrSection,
-        status: 'pending',
+        status: r.placed ? 'pending' : 'spillover',
         examId,
         description: '',
         notes: '',
@@ -342,7 +362,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
       return {
         ok: true,
         snapshot: { ...snapshot, exams: [...snapshot.exams, { id: examId, subject, title, examDate: e.examDate, color }], items: [...snapshot.items, ...created] },
-        step: { kind: 'insert_exam', exam: { subject, title, examDate: e.examDate, color }, items: rows }
+        step: { kind: 'insert_exam', exam: { subject, title, examDate: e.examDate, color }, items: rows.map(({ placed: _placed, ...row }) => row) }
       }
     }
 
@@ -395,13 +415,15 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
         (i) => !(i.examId === exam.id && i.kind === 'exam_prep' && i.status !== 'done' && !isVocabPracticeName(i.topicOrSection))
       )
       const base: ScheduleSnapshot = { ...snapshot, items: remainingItems }
-      const rows: Array<{ date: IsoDate; kind: TaskKind; topicOrSection: string; estMinutes: number }> = []
+      const rows: Array<{ date: IsoDate; placed: boolean; kind: TaskKind; topicOrSection: string; estMinutes: number }> = []
       if (topics.length > 0) {
-        const draft = distributeTopics(topics, { subject: exam.subject, title: exam.title, examDate: exam.examDate }, base)
-        if (draft.items.some((i) => !i.scheduledDate || isNoStudyDay(i.scheduledDate, base))) return bad('exam_no_room')
+        const days = chosenDays(change.days, ctx)
+        const draft = days ? { items: withDays(topics, days, snapshot) } : distributeTopics(topics, { subject: exam.subject, title: exam.title, examDate: exam.examDate }, base)
+        if (!ctx.placeLater && draft.items.some((i) => !i.scheduledDate || i.scheduledDate < snapshot.today || i.scheduledDate >= exam.examDate || isNoStudyDay(i.scheduledDate, base))) return bad('exam_no_room')
         for (const i of draft.items) {
           rows.push({
-            date: i.scheduledDate!,
+            date: i.scheduledDate ?? snapshot.today,
+            placed: !!i.scheduledDate,
             kind: 'exam_prep',
             topicOrSection: i.topicOrSection,
             estMinutes: clampItemMinutes(i.estMinutes ?? defaultMinutesForKind('exam_prep', snapshot.settings))
@@ -415,7 +437,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
         subject: exam.subject,
         kind: r.kind,
         topicOrSection: r.topicOrSection,
-        status: 'pending',
+        status: r.placed ? 'pending' : 'spillover',
         examId: exam.id,
         description: '',
         notes: '',
@@ -424,7 +446,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
       return {
         ok: true,
         snapshot: { ...snapshot, items: [...remainingItems, ...created] },
-        step: { kind: 'set_exam_scope', examId: exam.id, subject: exam.subject, items: rows }
+        step: { kind: 'set_exam_scope', examId: exam.id, subject: exam.subject, items: rows.map(({ placed: _placed, ...row }) => row) }
       }
     }
 
@@ -437,7 +459,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
     }
 
     case 'set_day': {
-      if (change.dayType === undefined && change.session === undefined && change.remark === undefined && change.noHomework === undefined) return bad('nothing_to_update')
+      if (change.dayType === undefined && change.session === undefined && change.remark === undefined && change.noHomework === undefined && change.extraMinutes === undefined) return bad('nothing_to_update')
       if (change.endDate < change.startDate) return bad('invalid_range')
       const dates = dateRange(change.startDate, change.endDate)
       if (dates.length > MAX_DAY_RANGE) return bad('range_too_long')
@@ -452,7 +474,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
         const nextDayType = change.dayType ?? existing?.dayType ?? defaultDayType(date)
         const nextSession: StudySession = nextDayType === 'rest' ? 'normal' : (change.session ?? existing?.session ?? 'normal')
         // Back to a normal day or a rest day also ends the extra minutes.
-        const extra = nextDayType === 'rest' || change.session === 'normal' ? 0 : existing?.extraMinutes
+        const extra = nextDayType === 'rest' || change.session === 'normal' ? 0 : change.extraMinutes ?? existing?.extraMinutes
         const noHomework = change.noHomework ?? existing?.noHomework
         const nextRemark = change.remark !== undefined ? change.remark : existing?.remark
         overrides.push({
@@ -468,7 +490,7 @@ export function planChange(change: ProposedChange, snapshot: ScheduleSnapshot, c
       return {
         ok: true,
         snapshot: { ...snapshot, overrides },
-        step: { kind: 'set_day', dates, dayType: change.dayType, session: change.session, remark: change.remark, noHomework: change.noHomework }
+        step: { kind: 'set_day', dates, dayType: change.dayType, session: change.session, remark: change.remark, noHomework: change.noHomework, extraMinutes: change.extraMinutes }
       }
     }
 
@@ -555,7 +577,7 @@ export function planChanges(changes: ProposedChange[], snapshot: ScheduleSnapsho
   for (let index = 0; index < changes.length; index++) {
     const change = changes[index]!
     const before = current
-    const r = planChange(change, current, { subjects, locale: ctx.locale })
+    const r = planChange(change, current, { subjects, locale: ctx.locale, placeLater: ctx.placeLater })
     if (!r.ok) return { ok: false, index, error: r.error }
     current = r.snapshot
     if (r.subjects) subjects = r.subjects

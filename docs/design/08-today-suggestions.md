@@ -109,7 +109,7 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
 | What does this button do? | `decideHome` (`engine-today.ts`) | the places to save |
 | Levi's and Calendar's requests | `propose` (`engine.ts`) | up to 3 options |
 
-**Two engines, for now.** A student with the `new_engine` switch gets these answers from the new planner ([10](10-engine-replacement.md), step 4). The rest of this section describes the old engine.
+**Two engines, for now.** A student with the `new_engine` switch gets these answers from the new planner ([10](10-engine-replacement.md), steps 4 and 5). The rest of this section describes the old engine.
 
 **The search is shared.** `findRoom` (`replan.ts`) puts a topic on another day, pushes at most 3 others along and never makes a day worse. `putOff` uses it, and `propose` offers its plan as one of the options. When `findRoom` finds nothing for one topic, `putOff` asks `propose` the way Levi does, which also tries bigger changes. A plan with a warning (something left out, a longer or too full day) doesn't count.
 

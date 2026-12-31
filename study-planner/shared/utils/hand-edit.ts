@@ -15,14 +15,32 @@ import { clampItemMinutes, DEFAULT_ITEM_MINUTES } from './workload'
 /** Key order does not matter: the server echoes the request back in schema order. */
 const sortKeys = (_key: string, value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value
-const key = (changes: readonly ProposedChange[]) => JSON.stringify(changes.map(({ summary: _summary, ...c }) => c), sortKeys)
+/** Is this change what was asked for? A day the engine was free to pick does not count. */
+export function isRequested(request: ProposedChange, change: ProposedChange | undefined): boolean {
+  if (!change) return false
+  const anyDay = 'anyDay' in request && !!request.anyDay
+  const key = (c: ProposedChange) => {
+    const { summary: _summary, ...body } = toPlain(c) as Record<string, any>
+    delete body.anyDay
+    delete body.days
+    delete body.exam?.days
+    if (anyDay) {
+      delete body.item?.date
+      delete body.patch?.scheduledDate
+      delete body.patch?.status
+    }
+    return JSON.stringify(body, sortKeys)
+  }
+  return key(request) === key(change)
+}
+const toPlain = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 /** The option that may be saved without showing anything: exactly what was asked, no warnings, no knock-on. */
 export function pickSilentOption(requested: readonly ProposedChange[], result: ProposeResult): AgendaOption | null {
   const best = result.options[0]
   if (!best || result.assessment.status !== 'clean') return null
   if (!best.recommended || best.warnings.length > 0) return null
-  return key(best.changes) === key(requested) ? best : null
+  return best.changes.length === requested.length && requested.every((c, n) => isRequested(c, best.changes[n])) ? best : null
 }
 
 export interface BatchCheck {

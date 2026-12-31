@@ -37,6 +37,8 @@ export interface PreviewDay {
   date: IsoDate
   dayType: DayType
   session: StudySession
+  /** Extra minutes on top of the normal length. */
+  extraMinutes: number
   /** Day type or session length is different after the change. */
   dayChanged: boolean
   dayTypeBefore: DayType
@@ -163,9 +165,10 @@ export function buildProposalPreview(changes: readonly ProposedChange[], snapsho
     } else putExam(e.examDate, { ...base, mark: 'same' })
   }
 
+  const extra = (date: IsoDate, s: ScheduleSnapshot) => s.overrides.find((o) => o.date === date)?.extraMinutes ?? 0
   for (const o of after.overrides) {
     if (o.date < today) continue
-    if (effectiveDayType(o.date, snapshot.overrides) !== o.dayType || effectiveSession(o.date, snapshot.overrides) !== o.session) changed.add(o.date)
+    if (effectiveDayType(o.date, snapshot.overrides) !== o.dayType || effectiveSession(o.date, snapshot.overrides) !== o.session || extra(o.date, snapshot) !== extra(o.date, after)) changed.add(o.date)
   }
 
   const changedDates = [...changed].sort()
@@ -186,7 +189,8 @@ export function buildProposalPreview(changes: readonly ProposedChange[], snapsho
       dayType,
       dayTypeBefore,
       session: effectiveSession(date, after.overrides),
-      dayChanged: dayType !== dayTypeBefore || effectiveSession(date, after.overrides) !== effectiveSession(date, snapshot.overrides),
+      extraMinutes: extra(date, after),
+      dayChanged: dayType !== dayTypeBefore || effectiveSession(date, after.overrides) !== effectiveSession(date, snapshot.overrides) || extra(date, after) !== extra(date, snapshot),
       entries: (byDate.get(date) ?? []).sort((a, b) => order[a.mark] - order[b.mark]),
       exams: examsByDate.get(date) ?? [],
       commitments: (after.commitments ?? []).filter((c) => c.date === date || c.weekday === wd).map((c) => ({ name: c.name, minutes: c.minutes })),

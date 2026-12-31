@@ -29,7 +29,7 @@ const addError = ref('')
 const addBusy = ref(false)
 
 const hasFreeDate = computed(() =>
-  snapshot.value && exam.value ? findFirstFreeDate({ kind: 'exam_prep', examId: exam.value.id }, snapshot.value) !== null : false
+  snapshot.value && exam.value ? snapshot.value.newEngine || findFirstFreeDate({ kind: 'exam_prep', examId: exam.value.id }, snapshot.value) !== null : false
 )
 
 function toggleAdd() {

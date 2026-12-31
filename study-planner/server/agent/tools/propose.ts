@@ -13,6 +13,7 @@ import { addDays } from '../../../shared/utils/dates'
 import { examById } from '../../../shared/utils/rules'
 import { overdueExamPrep } from '../../../shared/utils/home'
 import { spreadOverDays } from '../../../shared/utils/reshuffle'
+import { isRequested } from '../../../shared/utils/hand-edit'
 import { findFirstFreeDate } from '../../../shared/utils/slots'
 import { defineTool, fail, isoDateArg } from './define'
 
@@ -167,7 +168,10 @@ const WARNING_TEXT: Record<string, string> = {
   doesnt_fit: 'not everything fits before the test',
   day_too_full: 'a day gets very full',
   uses_extended: 'a school day is extended to 170 minutes',
-  uses_max: 'a day uses the maximum 240-minute session'
+  uses_max: 'a day uses the maximum 240-minute session',
+  longer_day: 'a day gets longer than normal',
+  longer_days: 'some days get longer than normal',
+  exception_day: 'a day gets longer than 4 hours. That is a rare exception: say it clearly and let the student choose'
 }
 
 function warningForModel(w: AgendaWarning): string {
@@ -176,6 +180,7 @@ function warningForModel(w: AgendaWarning): string {
   const p = w.text.params
   if (w.code === 'doesnt_fit' && p?.topic) return `${base}: "${p.topic}"`
   if (w.code === 'day_too_full' && p?.date) return `${base}: ${p.date}`
+  if (p?.hours) return `${base}: ${p.date ?? `${p.count} days`}, up to ${p.hours} hours`
   return base
 }
 
@@ -358,7 +363,7 @@ export const proposeChanges = defineTool({
     const push = (body: ChangeBody, opIndex: number) => {
       const change = { ...body, summary: summarizeChange(body, working, locale) } as ProposedChange
       if (proposed.length >= MAX_CHANGES) return reject(opIndex, 'too_many_changes', ERROR_TEXT.too_many_changes!)
-      const planned = planChange(change, working, { subjects, locale })
+      const planned = planChange(change, working, { subjects, locale, placeLater: snapshot.newEngine })
       if (!planned.ok) {
         return reject(opIndex, planned.error, ERROR_TEXT[planned.error] ?? planned.error, {
           failed_op: body.op,
@@ -387,12 +392,12 @@ export const proposeChanges = defineTool({
               skipped.push({ exam_id: exam.id, topic })
               continue
             }
-            const date = findFirstFreeDate({ kind: 'exam_prep', examId: exam.id, subject: exam.subject, topic }, withParamRules(working, params))
+            const date = snapshot.newEngine ? snapshot.today : findFirstFreeDate({ kind: 'exam_prep', examId: exam.id, subject: exam.subject, topic }, withParamRules(working, params))
             if (!date) {
               unplaced.push({ exam_id: exam.id, topic })
               continue
             }
-            const err = push({ op: 'add_item', item: { date, subject: exam.subject, kind: 'exam_prep', topicOrSection: topic, examId: exam.id } }, idx)
+            const err = push({ op: 'add_item', ...(snapshot.newEngine ? { anyDay: {} } : {}), item: { date, subject: exam.subject, kind: 'exam_prep', topicOrSection: topic, examId: exam.id } }, idx)
             if (err) return err
           }
           continue
@@ -403,13 +408,15 @@ export const proposeChanges = defineTool({
           if (unknown.length) return reject(idx, 'not_found', `Not missed exam topics that can still be planned: ${unknown.join(', ')}. Leave item_ids out for all of them, or use update_item for another task.`, { failed_op: o.op })
           const targets = missed.filter((i) => (o.exam_id === undefined || i.examId === o.exam_id) && (!o.item_ids || o.item_ids.includes(i.id)))
           if (!targets.length) return reject(idx, 'nothing_to_catch_up', 'There are no missed topics for an exam that is still to come. Tell the student there is nothing to catch up on here.', { failed_op: o.op })
-          const planned = spreadOverDays(targets, withParamRules(working, params), { from: o.start_date, until: o.end_date, maxPerDay: o.max_per_day })
+          // New engine: it picks the days, this only passes the wishes on.
+          const anyDay = snapshot.newEngine ? { from: o.start_date, until: o.end_date, maxPerDay: o.max_per_day } : undefined
+          const planned = anyDay ? targets.map((t) => ({ ...t, scheduledDate: snapshot.today })) : spreadOverDays(targets, withParamRules(working, params), { from: o.start_date, until: o.end_date, maxPerDay: o.max_per_day })
           unplaced.push(...targets.filter((t) => !planned.some((i) => i.id === t.id)).map((t) => ({ exam_id: t.examId!, topic: t.topicOrSection })))
           const now = planned.slice(0, MAX_CHANGES - proposed.length)
           leftForLater += planned.length - now.length
           const parked = new Set(targets.filter((t) => t.status === 'spillover').map((t) => t.id))
           for (const i of now) {
-            const err = push({ op: 'update_item', itemId: i.id, patch: { scheduledDate: i.scheduledDate, ...(parked.has(i.id) ? { status: 'pending' as const } : {}) } }, idx)
+            const err = push({ op: 'update_item', itemId: i.id, ...(anyDay ? { anyDay } : {}), patch: { scheduledDate: i.scheduledDate, ...(parked.has(i.id) ? { status: 'pending' as const } : {}) } }, idx)
             if (err) return err
           }
           continue
@@ -446,8 +453,14 @@ export const proposeChanges = defineTool({
       const code = engine.assessment.error ?? 'validation'
       return reject(Math.min(engine.assessment.index ?? 0, changes.length - 1), code, ERROR_TEXT[code] ?? code)
     }
-    const startsAsAsked = (o: AgendaOption) => proposed.every((c, n) => o.changes[n] === c)
+    const startsAsAsked = (o: AgendaOption) => proposed.every((c, n) => isRequested(c, o.changes[n]))
     const asAsked = engine.options.find(startsAsAsked) ?? engine.options[0]!
+    // The days the engine picked, so Levi tells the right ones. The wish stays: the page asks the engine again.
+    for (const [n, c] of proposed.entries()) {
+      if ((c.op !== 'add_item' && c.op !== 'update_item') || !c.anyDay) continue
+      const placed = asAsked.changes.find((x) => isRequested(c, x))
+      if (placed) proposed[n] = { ...placed, anyDay: c.anyDay } as ProposedChange
+    }
     const knockOn = (o: AgendaOption) => (startsAsAsked(o) ? o.changes.slice(proposed.length) : o.changes).map((c) => c.summary)
     const applied = planChanges(asAsked.changes, snapshot, { subjects: profile.subjects, locale, maxChanges: MAX_SCHEDULE_CHANGES })
     const after = applied.ok ? applied.snapshot : working

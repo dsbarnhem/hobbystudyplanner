@@ -26,6 +26,7 @@ const T = {
     day: (a: string, b: string, what: string) => `${a === b ? a : `${a} to ${b}`}: ${what}`,
     dayType: (t: string) => `set as ${t} day`,
     session: (s: string) => `${({ normal: 'normal', extended: 'extended', max: 'maximum' } as Record<string, string>)[s] ?? s} study session`,
+    extra: (n: number) => `${n} minutes longer`,
     rename: (a: string, b: string) => `Rename subject ${a} to ${b}`,
     addCommitment: (n: string, when: string) => `Remember ${n} ${when}, so that day is lighter`,
     delCommitment: (n: string) => `Remove ${n} from your week`,
@@ -74,6 +75,7 @@ const T = {
     day: (a: string, b: string, what: string) => `${a === b ? a : `${a} t/m ${b}`}: ${what}`,
     dayType: (t: string) => `instellen als ${({ school: 'schooldag', weekend: 'weekenddag', vacation: 'vakantiedag', rest: 'rustdag' } as Record<string, string>)[t] ?? t}`,
     session: (s: string) => `${({ normal: 'normale', extended: 'verlengde', max: 'maximale' } as Record<string, string>)[s] ?? s} studiesessie`,
+    extra: (n: number) => `${n} minuten langer`,
     rename: (a: string, b: string) => `Hernoem vak ${a} naar ${b}`,
     addCommitment: (n: string, when: string) => `${n} onthouden (${when}), dan is die dag lichter`,
     delCommitment: (n: string) => `${n} uit je week halen`,
@@ -152,6 +154,7 @@ export function summarizeChange(change: Body, snapshot: ScheduleSnapshot, locale
       const parts: string[] = []
       if (change.dayType) parts.push(t.dayType(change.dayType))
       if (change.session) parts.push(t.session(change.session))
+      if (change.extraMinutes) parts.push(t.extra(change.extraMinutes))
       if (change.remark) parts.push(change.remark)
       return t.day(change.startDate, change.endDate, parts.join(', '))
     }

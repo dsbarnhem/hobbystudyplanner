@@ -1,153 +1,21 @@
-import type { IsoDate, Locale, ProposedChange, ScheduleSnapshot, StudySession, UiText, WeekdayKey } from '../types/planner'
-import { checkAgenda, newlyFullDays, type AgendaStatus } from './agenda'
+import type { IsoDate, Locale, ProposedChange, ScheduleSnapshot, StudySession } from '../types/planner'
+import { checkAgenda, type AgendaStatus } from './agenda'
 import { summarizeChange } from './change-summary'
 import { planChanges, type ChangeError, type PlanChangesResult } from './changes'
+import { finalize, isVocab, MAX_SCHEDULE_CHANGES, otherDay, tooFull, withParams, type Candidate, type Failure, type Move, type ProposeContext, type ProposeParams, type ProposeResult, type ProposeStatus } from './plan-options'
+import { proposeWithPlanner } from './planner/propose'
+import { findOptions, findRoom } from './replan'
 import { effectiveDayType, effectiveSession } from './rules'
-import { findOptions, findRoom, spareDays } from './replan'
-import { findFirstFreeDate } from './slots'
-import { dayBudgetMinutes, dayLoadMinutes, isVocabSession, isRevisionItem } from './workload'
+import { dayBudgetMinutes, dayLoadMinutes, isRevisionItem } from './workload'
+
+export { MAX_SCHEDULE_CHANGES, type AgendaOption, type AgendaWarning, type ProposeParams, type ProposeResult } from './plan-options'
 
 /**
  * Scheduling engine (03-scheduling-engine.md): `propose` turns requested changes into up to 3 complete options
  * and writes nothing; `planSchedule` validates the option the student picked. No override flag, no pinning.
  */
 
-/** This request only, never saved. They limit where impacted tasks may go. */
-export interface ProposeParams {
-  excludeDates?: IsoDate[]
-  excludeWeekdays?: WeekdayKey[]
-  maxMinutesPerDay?: number
-  /** Student insisted on exactly this ("put it on Saturday anyway"): hard rules only, no knock-on moves. */
-  direct?: boolean
-}
-
-export interface AgendaWarning {
-  /** doesnt_fit, day_too_full, uses_extended, uses_max, over_capacity */
-  code: string
-  text: UiText
-}
-
-export interface OptionImpact {
-  affectedDays: IsoDate[]
-  additionalMinutes: number
-  moved: number
-  usesExtended: boolean
-  usesMax: boolean
-  /** The flexibility of the plan: how many exam topics have no other day with room. Lower is more flexible. */
-  tightTopics: number
-}
-
-export interface AgendaOption {
-  id: string
-  recommended: boolean
-  /** The requested changes first, then the impacted ones (including any session escalations). */
-  changes: ProposedChange[]
-  warnings: AgendaWarning[]
-  impact: OptionImpact
-}
-
-export type ProposeStatus = 'CONFIRM' | 'OPTIONS' | 'NEEDS_DATES' | 'BLOCKED'
-
-export interface Assessment {
-  status: AgendaStatus | 'invalid' | 'blocked'
-  error?: ChangeError
-  index?: number
-}
-
-export interface ProposeResult {
-  status: ProposeStatus
-  assessment: Assessment
-  options: AgendaOption[]
-  blocked?: { reason: UiText; hint?: UiText }
-}
-
-export interface ProposeContext {
-  subjects?: string[]
-  locale: Locale
-}
-
-/** Upper bound for one option: the request (max 20) plus everything it pushes around. */
-export const MAX_SCHEDULE_CHANGES = 100
 const MAX_OPTIONS = 3
-
-/** Request params as temporary `never` rules, so placement and the replan solver honour them like any other rule. */
-function withParams(snapshot: ScheduleSnapshot, params: ProposeParams): ScheduleSnapshot {
-  const conditions = [
-    ...(params.excludeDates ?? []).map((d) => `day.date == "${d}"`),
-    ...(params.excludeWeekdays ?? []).map((d) => `day.weekday == "${d}"`),
-    ...(params.maxMinutesPerDay != null ? [`day.minutes > ${Math.floor(params.maxMinutesPerDay)}`] : [])
-  ]
-  if (!conditions.length) return snapshot
-  const extra = conditions.map((condition, n) => ({ id: -1000 - n, action: 'never' as const, condition, remark: '' }))
-  return { ...snapshot, rules: [...(snapshot.rules ?? []), ...extra] }
-}
-
-interface Move {
-  itemId: number
-  /** null = could not fit before deadline / inside window. */
-  to: IsoDate | null
-}
-
-function moveChanges(moves: Move[], snapshot: ScheduleSnapshot, locale: Locale): ProposedChange[] {
-  return moves.map((m) => {
-    // A displaced vocab session is a few minutes inside a study session: it is cancelled, never moved.
-    if (isVocab(m.itemId, snapshot)) {
-      const body = { op: 'delete_item' as const, itemId: m.itemId }
-      return { ...body, summary: summarizeChange(body, snapshot, locale) }
-    }
-    const body = { op: 'update_item' as const, itemId: m.itemId, patch: m.to ? { scheduledDate: m.to } : { status: 'spillover' as const } }
-    return { ...body, summary: summarizeChange(body, snapshot, locale) }
-  })
-}
-
-function isVocab(itemId: number, snapshot: ScheduleSnapshot): boolean {
-  const item = snapshot.items.find((i) => i.id === itemId)
-  return !!item && isVocabSession(item)
-}
-
-function formatDay(date: IsoDate, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === 'nl' ? 'nl-NL' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-}
-
-type Failure = { ok: false; error: ChangeError; index: number }
-type Candidate = { option: Omit<AgendaOption, 'id' | 'recommended'>; status: AgendaStatus; otherDay?: boolean }
-
-/**
- * Computes impact metrics for an option by comparing `before` and `after` snapshots.
- */
-function computeImpact(before: ScheduleSnapshot, after: ScheduleSnapshot, changes: ProposedChange[], movedCount: number): OptionImpact {
-  const affected = new Set<IsoDate>()
-  let usesExtended = false
-  let usesMax = false
-  for (const c of changes) {
-    if (c.op === 'add_item') affected.add(c.item.date)
-    else if (c.op === 'update_item') {
-      const prev = before.items.find((i) => i.id === c.itemId)
-      if (prev) affected.add(prev.scheduledDate)
-      if (c.patch.scheduledDate) affected.add(c.patch.scheduledDate)
-    } else if (c.op === 'delete_item') {
-      const prev = before.items.find((i) => i.id === c.itemId)
-      if (prev) affected.add(prev.scheduledDate)
-    } else if (c.op === 'set_day') {
-      affected.add(c.startDate)
-      if (c.session === 'extended') usesExtended = true
-      if (c.session === 'max') usesMax = true
-    }
-  }
-  let additionalMinutes = 0
-  for (const d of affected) {
-    const diff = dayLoadMinutes(d, after) - dayLoadMinutes(d, before)
-    if (diff > 0) additionalMinutes += diff
-  }
-  return {
-    affectedDays: [...affected].sort(),
-    additionalMinutes,
-    moved: movedCount,
-    usesExtended,
-    usesMax,
-    tightTopics: [...spareDays(after).values()].filter((days) => !days.length).length
-  }
-}
 
 /**
  * Escalation ladder for over-budget days (03-scheduling-engine.md section 5.1 steps 3 & 4):
@@ -178,33 +46,6 @@ function escalateFullDays(
     }
   }
   return escalations
-}
-
-function finalize(
-  requested: ProposedChange[],
-  moves: Move[],
-  escalations: ProposedChange[],
-  requestedAfter: ScheduleSnapshot,
-  snapshot: ScheduleSnapshot,
-  ctx: ProposeContext,
-  checkRules: boolean
-): { ok: true; option: Candidate['option']; after: ScheduleSnapshot } | Failure {
-  const changes = [...requested, ...moveChanges(moves, requestedAfter, ctx.locale), ...escalations]
-  const all = planChanges(changes, snapshot, { subjects: ctx.subjects, locale: ctx.locale, checkRules, maxChanges: MAX_SCHEDULE_CHANGES })
-  if (!all.ok) return { ok: false, error: all.error, index: all.index }
-  const warnings: AgendaWarning[] = []
-  for (const m of moves) {
-    if (m.to || isVocab(m.itemId, requestedAfter)) continue
-    const topic = requestedAfter.items.find((i) => i.id === m.itemId)?.topicOrSection ?? ''
-    warnings.push({ code: 'doesnt_fit', text: { key: 'agenda.warning.doesnt_fit', params: { topic } } })
-  }
-  const impact = computeImpact(snapshot, all.snapshot, changes, moves.length)
-  if (impact.usesExtended) warnings.push({ code: 'uses_extended', text: { key: 'agenda.warning.uses_extended' } })
-  if (impact.usesMax) warnings.push({ code: 'uses_max', text: { key: 'agenda.warning.uses_max' } })
-  for (const date of newlyFullDays(snapshot, all.snapshot)) {
-    warnings.push({ code: 'day_too_full', text: { key: 'agenda.warning.day_too_full', params: { date: formatDay(date, ctx.locale) } } })
-  }
-  return { ok: true, option: { changes, warnings, impact }, after: all.snapshot }
 }
 
 type Built = ({ ok: true; requestedAfter: ScheduleSnapshot; asked: Set<number>; impacted: Move[]; blockedByWindow: boolean } & Candidate) | Failure
@@ -253,36 +94,11 @@ function build(requested: ProposedChange[], snapshot: ScheduleSnapshot, params: 
   return { ok: true, status, requestedAfter: after, asked, impacted, blockedByWindow, option: done.option }
 }
 
-/** The same request on the best day that breaks nothing. Only for a request that puts one task on one day. */
-function otherDay(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext): ProposedChange[] | null {
-  const [change, ...rest] = changes
-  if (!change || rest.length) return null
-  if (change.op === 'add_item') {
-    const i = change.item
-    const date = findFirstFreeDate({ kind: i.kind, examId: i.examId, subject: i.subject, topic: i.topicOrSection, language: i.language, minutes: i.estMinutes }, withParams(snapshot, params))
-    if (!date || date === i.date) return null
-    const body = { ...change, item: { ...i, date } }
-    return [{ ...body, summary: summarizeChange(body, snapshot, ctx.locale) }]
-  }
-  if (change.op === 'update_item' && change.patch.scheduledDate) {
-    const item = snapshot.items.find((i) => i.id === change.itemId)
-    if (!item) return null
-    const extraExclude = [change.patch.scheduledDate, item.scheduledDate]
-    const nextParams: ProposeParams = { ...params, excludeDates: [...(params.excludeDates ?? []), ...extraExclude] }
-    const date = findFirstFreeDate({ kind: item.kind, examId: item.examId, itemId: item.id, language: item.language, subject: item.subject }, withParams(snapshot, nextParams))
-    if (!date) return null
-    const body = { ...change, patch: { ...change.patch, scheduledDate: date } }
-    return [{ ...body, summary: summarizeChange(body, snapshot, ctx.locale) }]
-  }
-  return null
-}
-
-/** The plan puts more on some day than it can hold. Every option is measured in `finalize`, wherever it came from. */
-const tooFull = (o: Candidate['option']) => o.warnings.some((w) => w.code === 'day_too_full')
-
 const optionKey = (changes: ProposedChange[]) => JSON.stringify(changes.map(({ summary: _summary, ...c }) => JSON.stringify(c)).sort())
 
 export function propose(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext): ProposeResult {
+  // Exactly as the student wants it: there is nothing to plan.
+  if (snapshot.newEngine && !params.direct) return proposeWithPlanner(changes, snapshot, params, ctx)
   const first = build(changes, snapshot, params, ctx)
   if (!first.ok) {
     // Soft rule violation (rest day / student never rule) on a single-task request: try finding another allowed day!
@@ -414,7 +230,7 @@ export function fingerprint(snapshot: ScheduleSnapshot): string {
     snapshot.today,
     byId(snapshot.items).map((i) => [i.id, i.scheduledDate, i.subject, i.kind, i.language ?? null, i.topicOrSection, i.status, i.examId, i.estMinutes]),
     byId(snapshot.exams).map((e) => [e.id, e.subject, e.title, e.examDate]),
-    [...snapshot.overrides].sort((a, b) => a.date.localeCompare(b.date)).map((o) => [o.date, o.dayType, o.session, o.extraMinutes ?? 0]),
+    [...snapshot.overrides].sort((a, b) => a.date.localeCompare(b.date)).map((o) => [o.date, o.dayType, o.session, o.extraMinutes ?? 0, ...(o.noHomework ? [true] : [])]),
     byId(snapshot.commitments ?? []).map((c) => [c.id, c.name, c.minutes, c.weekday, c.date]),
     byId(snapshot.rules ?? []).map((r) => [r.id, r.action, r.condition, r.remark]),
     Object.keys(settings).sort().map((k) => [k, settings[k as keyof typeof settings]]),

@@ -103,7 +103,7 @@ Every schedule request goes through this one tool. It calls `EngineService.propo
 | `update_exam` | `exam_id`, `date?`, `title?` | a date change replans |
 | `set_exam_scope` | `exam_id`, `add_topics?[]`, `remove_topics?[]` | |
 | `delete_exam` | `exam_id` | |
-| `catch_up` | `exam_id?`, `item_ids?`, `start_date?`, `end_date?`, `max_per_day?` | missed exam topics; code picks the days (`spreadOverDays`, as the "Catch me up" button), Levi passes the student's wishes |
+| `catch_up` | `exam_id?`, `item_ids?`, `start_date?`, `end_date?`, `max_per_day?` | missed exam topics; code picks the days (`spreadOverDays`, or `propose` itself on the new engine, as the "Catch me up" button), Levi passes the student's wishes |
 | `set_day` | `date`, `type?`, `session?`, `remark?` | `rest`, vacation, holiday... Moves what no longer fits. |
 | `add_commitment` / `remove_commitment` | name, minutes, weekday or date / id | |
 | `set_rule` / `remove_rule` | `action`, `condition` (expression), `remark` / id | Levi writes the expression, code validates it |

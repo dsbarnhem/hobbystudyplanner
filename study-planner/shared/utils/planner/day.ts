@@ -9,7 +9,7 @@ import { urgency } from './urgency'
 // The planner's answers for today (engine-today.ts). The saved plan stands: a day the student already has that is longer
 // than normal stays that long, but never gets longer here. Asking for longer days is up to the plan screen.
 
-interface Saved {
+export interface SavedPlan {
   cal: Calendar
   /** The room in normal time, below 0 when today is too full. */
   spareToday: number
@@ -17,12 +17,14 @@ interface Saved {
   dates: Dates
   /** Put on a rest day or on another exam's revision day by hand: they stay there. */
   byHand: Set<number>
+  /** Per day: minutes over the normal time that are planned already. */
+  over: number[]
 }
 
 /** Asked many times for the same plan. */
-const known = new WeakMap<ScheduleSnapshot, Saved>()
+const known = new WeakMap<ScheduleSnapshot, SavedPlan>()
 
-function saved(s: ScheduleSnapshot): Saved {
+export function saved(s: ScheduleSnapshot): SavedPlan {
   const before = known.get(s)
   if (before) return before
   const cal = buildCalendar(fromSnapshot(s))
@@ -42,7 +44,7 @@ function saved(s: ScheduleSnapshot): Saved {
     const kept = Math.max(left, load(d, false))
     return { ...day, left: kept, leftLongest: Math.max(day.leftLongest, kept), study: day.study + kept - Math.max(left, 0) }
   })
-  const answer = { cal: { ...cal, days }, dates, byHand, spareToday: (cal.days[0]?.left ?? 0) - load(0, true) - load(0, false) }
+  const answer = { cal: { ...cal, days }, dates, byHand, over: cal.days.map((day, d) => days[d]!.left - (day.left - load(d, true))), spareToday: (cal.days[0]?.left ?? 0) - load(0, true) - load(0, false) }
   known.set(s, answer)
   return answer
 }

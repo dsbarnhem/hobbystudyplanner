@@ -70,7 +70,11 @@
       "day_too_full": "{date} wordt behoorlijk vol.",
       "uses_extended": "Gebruikt een verlengde studiesessie.",
       "uses_max": "Gebruikt een maximale studiesessie (4 uur).",
-      "prep_parked": "{count} taak/taken voor de volgende schooldag hebben geen dag meer."
+      "prep_parked": "{count} taak/taken voor de volgende schooldag hebben geen dag meer.",
+      "longer_day": "{date} duurt wat langer: ongeveer {hours} uur.",
+      "longer_days": "{count} dagen duren wat langer, tot {hours} uur.",
+      "exception_day": "{date} wordt heel lang: ongeveer {hours} uur. Zeg alleen ja als dat voor jou lukt.",
+      "doesnt_fit_many": "Voor {count} onderwerpen is er geen dag meer voor de toets."
     }
   },
   "ui": {
@@ -79,7 +83,8 @@
       "back": "Later bekijken",
       "see": "Bekijk het plan",
       "waiting": "Je nieuwe planning staat voor je klaar.",
-      "waitingLevi": "Levi heeft een idee voor je planning."
+      "waitingLevi": "Levi heeft een idee voor je planning.",
+      "fresh": "Je nieuwe planning voor al je toetsen"
     },
     "handChange": {
       "title": "Even kijken",
@@ -110,7 +115,9 @@
     "session": {
       "normal": "Normaal",
       "extended": "Verlengd",
-      "max": "Max (4u)"
+      "max": "Max (4u)",
+      "longer": "Langere dagen",
+      "exception": "Heel lange dag"
     },
     "calendar": {
       "previous": "Eerder",
@@ -382,7 +389,8 @@
       },
       "earlier": "Eerdere dagen",
       "later2": "Latere dagen",
-      "pickDay": "Tik op een dag om alles te zien."
+      "pickDay": "Tik op een dag om alles te zien.",
+      "longerDay": "Langere dag"
     },
     "examDashboard": {
       "filterLabel": "Toetsen filteren",

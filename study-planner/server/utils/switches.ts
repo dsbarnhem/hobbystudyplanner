@@ -10,6 +10,16 @@ export async function isOn(name: Switch, profileId: number): Promise<boolean> {
   return (await useDb()`SELECT 1 FROM app_config WHERE key = ${name} AND value ? ${String(profileId)}::text`).length > 0
 }
 
+/** The first plan of the new engine is a plan to say yes to. Until then `new_engine` holds true for this student, after it "planned". */
+export async function needsFirstPlan(profileId: number): Promise<boolean> {
+  return (await useDb()`SELECT 1 FROM app_config WHERE key = 'new_engine' AND value -> ${String(profileId)}::text = 'true'::jsonb`).length > 0
+}
+
+export async function firstPlanDone(profileId: number): Promise<void> {
+  const id = String(profileId)
+  await useDb()`UPDATE app_config SET value = value || jsonb_build_object(${id}::text, 'planned') WHERE key = 'new_engine' AND value ? ${id}::text`
+}
+
 /** False when there is no such student. */
 export async function setSwitch(name: Switch, profileId: number, on: boolean): Promise<boolean> {
   const sql = useDb()

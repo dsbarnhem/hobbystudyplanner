@@ -98,7 +98,13 @@ function submitDate() {
               <span v-if="o.recommended && sortedOptions.length > 1" class="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">
                 {{ t('ui.assistant.plan.best') }}
               </span>
-              <span v-if="o.impact?.usesMax" class="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:bg-rose-900/50 dark:text-rose-200">
+              <span v-if="o.impact?.exceptionDays?.length" class="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:bg-rose-900/50 dark:text-rose-200">
+                {{ t('ui.session.exception') }}
+              </span>
+              <span v-else-if="o.impact?.longerDays?.length" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                {{ t('ui.session.longer') }}
+              </span>
+              <span v-else-if="o.impact?.usesMax" class="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:bg-rose-900/50 dark:text-rose-200">
                 {{ t('ui.session.max') }}
               </span>
               <span v-else-if="o.impact?.usesExtended" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">

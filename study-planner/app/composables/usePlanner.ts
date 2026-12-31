@@ -355,6 +355,8 @@ export function usePlanner() {
       status.value = 'ready'
       if (profile.value) await switchLocale(profile.value.locale)
       else await router.replace('/profile')
+      // The first plan of the new engine waits behind the bar until the student says yes.
+      if (d.firstPlan) void saveChanges([], { params: { rebuild: true }, background: true, title: t('ui.plan.fresh') })
     } catch (e) {
       reportClientError('caught', e)
       if (e instanceof ApiError && e.code === 'pin_required') return
@@ -531,7 +533,7 @@ export function usePlanner() {
             continue
           }
           try {
-            await api.agendaSchedule({ changes: choice.option.changes, fingerprint: res.fingerprint, ...(params?.direct ? { direct: true } : {}) })
+            await api.agendaSchedule({ changes: choice.option.changes, fingerprint: res.fingerprint, ...(params?.direct ? { direct: true } : {}), ...(params?.rebuild ? { rebuild: true } : {}) })
             next = 'saved'
             if (mine && activeProposal.value?.id === mine) leviOutcome('accepted', choice.option)
           } catch (e) {
@@ -673,13 +675,14 @@ export function usePlanner() {
     const s = snapshot.value
     const exam = s?.exams.find((e) => e.id === examId)
     if (!s || !exam) return false
-    const day = date || findFirstFreeDate({ kind: 'exam_prep', examId, subject: exam.subject, topic }, s)
+    const anyDay = !date && s.newEngine
+    const day = date || (anyDay ? s.today : null) || findFirstFreeDate({ kind: 'exam_prep', examId, subject: exam.subject, topic }, s)
     if (!day) {
       notify(t('ui.examDashboard.noFreeSlot'))
       return false
     }
     const item = { date: day, subject: exam.subject, kind: 'exam_prep' as const, topicOrSection: topic, examId }
-    if (!(await saveChanges([change({ op: 'add_item', item })], { title: `${exam.subject} — ${exam.title}`, confirm: true }))) return false
+    if (!(await saveChanges([change({ op: 'add_item', item, ...(anyDay ? { anyDay: {} } : {}) })], { title: `${exam.subject} — ${exam.title}`, confirm: true }))) return false
     dispatch({ type: 'task_changed' })
     return true
   }
@@ -790,6 +793,7 @@ export function usePlanner() {
     const s = snapshot.value
     const targets = s ? overdueExamPrep(s) : []
     if (!s || !targets.length) return true
+    if (s.newEngine) return planElsewhere(targets, s.today)
     const parked = new Set(targets.filter((i) => i.status === 'spillover').map((i) => i.id))
     const moves = spreadOverDays(targets, s).slice(0, MAX_REQUEST_CHANGES)
     if (!moves.length) {
@@ -797,6 +801,14 @@ export function usePlanner() {
       return false
     }
     if (!(await saveChanges(moves.map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: i.scheduledDate, ...(parked.has(i.id) ? { status: 'pending' as const } : {}) } })), { confirm: true }))) return false
+    dispatch({ type: 'plan_saved', what: 'plan' })
+    return true
+  }
+
+  /** New engine: it picks the day of each topic, from `from` on. What one request cannot hold stays for the next one. */
+  async function planElsewhere(items: StudyItem[], from: IsoDate, others: ProposedChange[] = []): Promise<boolean> {
+    const moves = items.map((i) => change({ op: 'update_item', itemId: i.id, anyDay: { from }, patch: { scheduledDate: from, ...(i.status === 'spillover' ? { status: 'pending' as const } : {}) } }))
+    if (!(await saveChanges([...others, ...moves].slice(0, MAX_REQUEST_CHANGES), { confirm: true }))) return false
     dispatch({ type: 'plan_saved', what: 'plan' })
     return true
   }
@@ -810,6 +822,12 @@ export function usePlanner() {
     if (!move.length) {
       notify(homeworkTip || t('banner.nothingToMove'))
       return false
+    }
+    if (s.newEngine) {
+      const homework = move.filter((i) => i.kind === 'homework').map((i) => change({ op: 'update_item', itemId: i.id, patch: { scheduledDate: date } }))
+      if (!(await planElsewhere(move.filter((i) => i.kind !== 'homework'), date, homework))) return false
+      notify(`${t('banner.planUpdated')} ${homeworkTip}`.trim())
+      return true
     }
     if (!(await moveThroughEngine(move, date))) return false
     dispatch({ type: 'plan_saved', what: 'plan' })

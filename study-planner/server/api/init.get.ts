@@ -6,12 +6,12 @@ import { AgendaService } from '../services'
 import { ensureDefaultTasks } from '../utils/db'
 import { loadShownMusts, saveHomeChoice } from '../utils/easy-home'
 import { checkMissedMusts } from '../utils/missed-musts'
-import { isOn } from '../utils/switches'
+import { isOn, needsFirstPlan } from '../utils/switches'
 
 export default defineApiHandler(async (event) => {
   const profileId = requireProfileId(event)
   const { today } = parseQuery(event, z.object({ today: isoDateSchema }))
-  const [loaded, profile, easyHome] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId), isOn('easy_home', profileId)])
+  const [loaded, profile, easyHome, firstPlan] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId), isOn('easy_home', profileId), needsFirstPlan(profileId)])
   let snapshot = loaded
   // For the admin, once a day. The student does not wait for it.
   event.waitUntil(checkMissedMusts(event))
@@ -33,5 +33,5 @@ export default defineApiHandler(async (event) => {
   const musts = day?.musts.map((m) => m.id) ?? []
   // For the alert to the admin: this student has seen what had to be done.
   if (musts.length) event.waitUntil(saveHomeChoice(profileId, today, { action: 'must_shown', topicIds: musts }).catch((err) => logError({ source: 'home_choice', code: 'not_saved', message: errorText(err) }, { event })))
-  return ok({ snapshot, streak: computeStreak(snapshot.items, today, snapshot.overrides), profile, agentEnabled, easyDay: day })
+  return ok({ snapshot, streak: computeStreak(snapshot.items, today, snapshot.overrides), profile, agentEnabled, easyDay: day, firstPlan })
 })

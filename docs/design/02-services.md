@@ -41,7 +41,7 @@ Default vocab tasks are topped up by `GET /api/init`; overdue homework and vocab
 All under `server/api/`. Each is a thin zod-validated wrapper over a service.
 
 **Engine**
-- `POST /api/agenda/propose`: up to 3 options, writes nothing.
+- `POST /api/agenda/propose`: up to 3 options (new engine: 2), writes nothing. `params.rebuild` with an empty list plans everything again, only for the first plan of the new engine.
 - `POST /api/agenda/schedule`: re-checks the agenda, applies the chosen option in one transaction.
 
 **Agenda and tasks**

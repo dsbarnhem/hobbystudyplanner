@@ -82,7 +82,8 @@ export function setDayQueries(
   dayType: DayType | undefined,
   session: StudySession | undefined,
   remark?: string,
-  noHomework?: boolean
+  noHomework?: boolean,
+  extraMinutes?: number
 ) {
   const dayTypes = dates.map((d) => dayType ?? defaultDayType(d))
   const sessions = dates.map((_, i) => (dayTypes[i] === 'rest' ? 'normal' : (session ?? 'normal')))
@@ -92,14 +93,14 @@ export function setDayQueries(
   const updateRemark = remark !== undefined
   const endExtra = dayType === 'rest' || session === 'normal'
   return [
-    txn`INSERT INTO calendar_days (profile_id, date, day_type, session, remark, no_homework)
-        SELECT ${profileId}::int, d, dt, s, r, ${noHomework ?? false}::boolean
+    txn`INSERT INTO calendar_days (profile_id, date, day_type, session, remark, no_homework, extra_minutes)
+        SELECT ${profileId}::int, d, dt, s, r, ${noHomework ?? false}::boolean, ${endExtra ? 0 : extraMinutes ?? 0}::int
         FROM unnest(${dates}::date[], ${dayTypes}::varchar[], ${sessions}::varchar[], ${remarks}::varchar[]) AS t(d, dt, s, r)
         ON CONFLICT (profile_id, date) DO UPDATE SET
           day_type = CASE WHEN ${updateDayType} THEN EXCLUDED.day_type ELSE calendar_days.day_type END,
           session = CASE WHEN ${updateSession} THEN EXCLUDED.session ELSE calendar_days.session END,
           remark = CASE WHEN ${updateRemark} THEN EXCLUDED.remark ELSE calendar_days.remark END,
-          extra_minutes = CASE WHEN ${endExtra} THEN 0 ELSE calendar_days.extra_minutes END,
+          extra_minutes = CASE WHEN ${endExtra} THEN 0 WHEN ${extraMinutes !== undefined} THEN EXCLUDED.extra_minutes ELSE calendar_days.extra_minutes END,
           no_homework = CASE WHEN ${noHomework !== undefined} THEN EXCLUDED.no_homework ELSE calendar_days.no_homework END
         RETURNING date::text AS date`
   ]
@@ -224,7 +225,7 @@ export function queriesForStep(txn: Txn, profileId: number, step: ChangeStep) {
     case 'delete_exam':
       return deleteExamQueries(txn, profileId, step.id)
     case 'set_day':
-      return setDayQueries(txn, profileId, step.dates, step.dayType, step.session, step.remark, step.noHomework)
+      return setDayQueries(txn, profileId, step.dates, step.dayType, step.session, step.remark, step.noHomework, step.extraMinutes)
     case 'rename_subject':
       return renameSubjectQueries(txn, profileId, step.from, step.to, step.subjects)
     case 'add_commitment':

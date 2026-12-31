@@ -211,16 +211,27 @@ export interface SyllabusDraft {
   displaced?: DisplacedMove[]
 }
 
+/** New engine: the date in the request is only a placeholder, the engine picks the day within these wishes. */
+export interface AnyDay {
+  from?: IsoDate
+  until?: IsoDate
+  except?: IsoDate[]
+  maxPerDay?: number
+}
+
+/** New engine: the day it picked per topic, by the name of the topic in lower case. */
+export type TopicDays = Record<string, IsoDate>
+
 /** One edit the student can apply after reviewing it. `summary` is a short plain-text sentence in the student's locale. */
 export type ProposedChange =
-  | { op: 'add_item'; summary: string; item: { date: IsoDate; subject: string; kind: TaskKind; topicOrSection: string; examId: number | null; language?: string | null; description?: string; notes?: string; estMinutes?: number } }
-  | { op: 'update_item'; summary: string; itemId: number; patch: { topicOrSection?: string; scheduledDate?: IsoDate; description?: string; notes?: string; addNote?: string; subject?: string; kind?: TaskKind; language?: string | null; examId?: number | null; status?: ItemStatus } }
+  | { op: 'add_item'; summary: string; anyDay?: AnyDay; item: { date: IsoDate; subject: string; kind: TaskKind; topicOrSection: string; examId: number | null; language?: string | null; description?: string; notes?: string; estMinutes?: number } }
+  | { op: 'update_item'; summary: string; anyDay?: AnyDay; itemId: number; patch: { topicOrSection?: string; scheduledDate?: IsoDate; description?: string; notes?: string; addNote?: string; subject?: string; kind?: TaskKind; language?: string | null; examId?: number | null; status?: ItemStatus } }
   | { op: 'delete_item'; summary: string; itemId: number }
-  | { op: 'add_exam'; summary: string; exam: { subject: string; title: string; examDate: IsoDate; color?: string; topics: string[] } }
+  | { op: 'add_exam'; summary: string; exam: { subject: string; title: string; examDate: IsoDate; color?: string; topics: string[]; days?: TopicDays } }
   | { op: 'update_exam'; summary: string; examId: number; patch: { title?: string; subject?: string; examDate?: IsoDate; color?: string } }
-  | { op: 'set_exam_scope'; summary: string; examId: number; topics: string[] }
+  | { op: 'set_exam_scope'; summary: string; examId: number; topics: string[]; days?: TopicDays }
   | { op: 'delete_exam'; summary: string; examId: number }
-  | { op: 'set_day'; summary: string; startDate: IsoDate; endDate: IsoDate; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean }
+  | { op: 'set_day'; summary: string; startDate: IsoDate; endDate: IsoDate; dayType?: DayType; session?: StudySession; remark?: string; noHomework?: boolean; /** On top of the normal length of that day. */ extraMinutes?: number }
   | { op: 'rename_subject'; summary: string; from: string; to: string }
   | { op: 'add_commitment'; summary: string; commitment: { name: string; minutes: number; weekday: number | null; date: IsoDate | null } }
   | { op: 'delete_commitment'; summary: string; commitmentId: number }

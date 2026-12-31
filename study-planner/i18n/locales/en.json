@@ -70,7 +70,11 @@
       "day_too_full": "{date} gets pretty full.",
       "uses_extended": "Uses an extended study session.",
       "uses_max": "Uses a maximum (4-hour) study session.",
-      "prep_parked": "{count} task(s) for the next school day have no day anymore."
+      "prep_parked": "{count} task(s) for the next school day have no day anymore.",
+      "longer_day": "{date} gets a bit longer: about {hours} hours.",
+      "longer_days": "{count} days get a bit longer, up to {hours} hours.",
+      "exception_day": "{date} gets very long: about {hours} hours. Only say yes if that works for you.",
+      "doesnt_fit_many": "There is no day left for {count} topics before the test."
     }
   },
   "ui": {
@@ -79,7 +83,8 @@
       "back": "Look at it later",
       "see": "See the plan",
       "waiting": "Your new plan is waiting for you.",
-      "waitingLevi": "Levi has an idea for your plan."
+      "waitingLevi": "Levi has an idea for your plan.",
+      "fresh": "Your fresh plan for all your exams"
     },
     "handChange": {
       "title": "Just checking",
@@ -110,7 +115,9 @@
     "session": {
       "normal": "Normal",
       "extended": "Extended",
-      "max": "Max (4h)"
+      "max": "Max (4h)",
+      "longer": "Longer days",
+      "exception": "Very long day"
     },
     "calendar": {
       "previous": "Earlier",
@@ -382,7 +389,8 @@
         "red": "4+ tasks"
       },
       "earlier": "Earlier days",
-      "later2": "Later days"
+      "later2": "Later days",
+      "longerDay": "Longer day"
     },
     "examDashboard": {
       "filterLabel": "Filter exams",

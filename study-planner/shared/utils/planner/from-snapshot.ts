@@ -10,7 +10,7 @@ import type { Input, PlannerHomework, PlannerTopic, Wish } from './types'
 // The only place that knows both the app's data and the planner's input.
 
 /** An exam topic the planner may give a day, also when it is done or parked. */
-function isTopic(i: StudyItem, s: ScheduleSnapshot): boolean {
+export function isTopic(i: StudyItem, s: ScheduleSnapshot): boolean {
   return i.kind === 'exam_prep' && !isVocabSession(i) && !!examById(i.examId, s.exams)
 }
 

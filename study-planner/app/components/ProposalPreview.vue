@@ -108,7 +108,8 @@ const dayTypeLabel = (d: PreviewDay) => t(`ui.dayType.${d.dayType}`)
           {{ t(`ui.dayType.${selectedDay.dayTypeBefore}`) }} → <b>{{ dayTypeLabel(selectedDay) }}</b>
         </template>
         <template v-else>{{ dayTypeLabel(selectedDay) }}</template>
-        <template v-if="selectedDay.session !== 'normal' && !isOff(selectedDay)"> · {{ t(`ui.session.${selectedDay.session}`) }}</template>
+        <template v-if="selectedDay.extraMinutes && !isOff(selectedDay)"> · {{ t('ui.preview.longerDay') }}</template>
+        <template v-else-if="selectedDay.session !== 'normal' && !isOff(selectedDay)"> · {{ t(`ui.session.${selectedDay.session}`) }}</template>
       </p>
 
       <div v-if="selectedDay.budget > 0 || selectedDay.loadAfter > 0" class="space-y-1">

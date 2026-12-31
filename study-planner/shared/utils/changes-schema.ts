@@ -17,6 +17,10 @@ const name = z.string().trim().min(1).max(64)
 
 const minutes = z.number().int().min(MIN_ITEM_MINUTES).max(MAX_ITEM_MINUTES).optional()
 
+/** Filled in by the new engine, see planner/propose.ts. */
+const anyDay = z.object({ from: date.optional(), until: date.optional(), except: z.array(date).max(366).optional(), maxPerDay: z.number().int().min(1).max(10).optional() }).optional()
+const days = z.record(z.string().max(200), date).optional()
+
 /** Per-student engine settings. Shared by the apply route and the profile route. */
 export const constraintsSchema = z.object({
   homeworkMinutes: minutes,
@@ -35,6 +39,7 @@ export const proposedChangeSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_item'),
     summary,
+    anyDay,
     item: z.object({
       date,
       subject: name,
@@ -50,6 +55,7 @@ export const proposedChangeSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('update_item'),
     summary,
+    anyDay,
     itemId: id,
     patch: z
       .object({
@@ -76,7 +82,8 @@ export const proposedChangeSchema = z.discriminatedUnion('op', [
       title: z.string().trim().min(1).max(128),
       examDate: date,
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-      topics: z.array(z.string().trim().min(1).max(200)).max(30)
+      topics: z.array(z.string().trim().min(1).max(200)).max(30),
+      days
     })
   }),
   z.object({
@@ -96,7 +103,8 @@ export const proposedChangeSchema = z.discriminatedUnion('op', [
     op: z.literal('set_exam_scope'),
     summary,
     examId: id,
-    topics: z.array(z.string().trim().min(1).max(200)).max(30)
+    topics: z.array(z.string().trim().min(1).max(200)).max(30),
+    days
   }),
   z.object({ op: z.literal('delete_exam'), summary, examId: id }),
   z.object({
@@ -106,7 +114,8 @@ export const proposedChangeSchema = z.discriminatedUnion('op', [
     endDate: date,
     dayType: dayType.optional(),
     session: session.optional(),
-    remark: z.string().max(120).optional()
+    remark: z.string().max(120).optional(),
+    extraMinutes: z.number().int().min(0).max(MAX_ITEM_MINUTES).optional()
   }),
   z.object({ op: z.literal('rename_subject'), summary, from: name, to: name }),
   z.object({

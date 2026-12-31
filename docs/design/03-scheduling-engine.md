@@ -100,6 +100,8 @@ Next to the solver, `findRoom` looks for the fewest moves that make no day worse
 
 ### 5.3 Result
 
+For a student on the new engine this section does not count: see [10](10-engine-replacement.md), step 5.
+
 At most 3 options (2 to 3 when there are that many different ones; fewer when the rest would be identical or worse), one marked recommended by the engine: the lowest-cost `balanced` result that uses neither `extended` nor `max`, otherwise the cheapest. Every option is measured the same way: one that puts more on a day than it can hold says so (`day_too_full`) and ranks below all options that fit. Between equally good options, the day the student asked for comes first, then the fewest moves, then the most flexible plan (`tightTopics`: how many exam topics have no other day with room). When Levi calls `propose`, it receives all options and says which it recommends to the student, so the agent decides the recommendation in conversation. The UI card shows the engine's pick. Each option lists the requested changes first, then the knock-on moves, and reports its cost: affected days, extra minutes, tasks moved, whether it uses `extended` or `max`.
 
 ```ts

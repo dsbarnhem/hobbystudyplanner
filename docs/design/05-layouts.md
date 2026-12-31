@@ -56,7 +56,7 @@ The app works fully without the agent.
 |---|---|
 | app opened | `default` for today |
 | today is a rest day, a vacation day, or all tasks are done | `default` with a banner |
-| exam prep is overdue and its exam is still to come | `default` with a banner and a "catch up" button: `spreadOverDays` picks a day per topic, then `propose` |
+| exam prep is overdue and its exam is still to come | `default` with a banner and a "catch up" button: `spreadOverDays` picks a day per topic, then `propose` (new engine: `propose` picks the days itself) |
 | the engine returns options (any request) | `single` with `AgendaOptions`, or `side_by_side` / `stacked` with the calendar or checklist the options affect |
 | the engine returns `NEEDS_DATES` | `single` with `AgendaOptions` (it shows the date picker) |
 | student picks a date | `default` for that date |

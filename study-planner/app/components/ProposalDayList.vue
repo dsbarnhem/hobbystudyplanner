@@ -32,7 +32,7 @@ const groups = computed<DayGroup[]>(() =>
     .filter((g) => g.entries.length || g.day.dayChanged || g.day.exams.some((e) => e.mark !== 'same'))
 )
 
-const dayIcon = (d: PreviewDay) => (d.dayType === 'rest' ? '😴' : d.dayType === 'vacation' ? '🏖' : d.session !== 'normal' ? '⏱' : '🏫')
+const dayIcon = (d: PreviewDay) => (d.dayType === 'rest' ? '😴' : d.dayType === 'vacation' ? '🏖' : d.session !== 'normal' || d.extraMinutes ? '⏱' : '🏫')
 </script>
 
 <template>
@@ -55,6 +55,7 @@ const dayIcon = (d: PreviewDay) => (d.dayType === 'rest' ? '😴' : d.dayType ==
             <span aria-hidden="true">{{ dayIcon(g.day) }}</span>
             <span>
               <template v-if="g.day.dayType !== g.day.dayTypeBefore">{{ t(`ui.dayType.${g.day.dayType}`) }}</template>
+              <template v-else-if="g.day.extraMinutes">{{ t('ui.preview.longerDay') }}</template>
               <template v-else>{{ t('ui.preview.longerSession', { session: t(`ui.session.${g.day.session}`) }) }}</template>
             </span>
           </li>

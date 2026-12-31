@@ -5,6 +5,8 @@ import type { PreviewMark } from '#shared/utils/proposal-preview'
 import { isVocabSession } from '#shared/utils/workload'
 import type { OpenProposal } from './useApi'
 
+const MAX_LOST_LINES = 3
+
 /** Two options at most, the best first. "Option 1" means the same on the page and in the chat. */
 export function shownOptions(options: readonly AgendaOption[]): AgendaOption[] {
   return [...options].sort((a, b) => Number(b.recommended) - Number(a.recommended)).slice(0, 2)
@@ -23,7 +25,12 @@ export function useAgendaText() {
     }
     return change.summary.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatDate(d))
   }
-  const warningTexts = (o: AgendaOption) => [...new Set(o.warnings.map((w) => tt(w.text)))]
+  /** A long list of topics without a day becomes one line. */
+  function warningTexts(o: AgendaOption): string[] {
+    const lost = o.warnings.filter((w) => w.code === 'doesnt_fit')
+    if (lost.length <= MAX_LOST_LINES) return [...new Set(o.warnings.map((w) => tt(w.text)))]
+    return [...new Set([t('agenda.warning.doesnt_fit_many', { count: lost.length }), ...o.warnings.filter((w) => w.code !== 'doesnt_fit').map((w) => tt(w.text))])]
+  }
 
   /** The card as Levi gets it ("Card on the student's screen"): the same lines the student reads. */
   function describeOptions(options: AgendaOption[]): OpenProposal {
