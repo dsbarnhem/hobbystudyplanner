@@ -14,6 +14,10 @@ export default defineNuxtConfig({
       meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }]
     }
   },
+  // The page where a student gives ChatGPT access may not be shown inside another site.
+  routeRules: {
+    '/connect': { headers: { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' } }
+  },
   i18n: {
     locales: [
       { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },

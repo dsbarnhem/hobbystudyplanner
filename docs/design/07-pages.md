@@ -26,6 +26,7 @@ Rules:
 | `/notes` | Notes | `single` | subject pills + `TaskBookCard` (subject book: topics left, note right) |
 | `/profile` | Profile | `single` | `ProfileCard`, `FriendsCard` |
 | `/pin` | Sign in | none | PIN pad and profile list (page chrome, not a component) |
+| `/connect` | Connect ChatGPT | none | opened by ChatGPT: what it may do, profile list, PIN pad, Allow |
 
 **Admin** (`/admin`, own PIN, English only; reads, except prompts, AI limits and messages to students). Every page leads to the details behind it:
 
@@ -58,7 +59,7 @@ Above an own note, `NoteSharing` shares it with friends and opens its comments. 
 News from friends and messages from the parent (`shared/utils/social-news.ts`) is told in the app only, no push. Home has the card; on every other page `LeviNewsBubble` tells it once, without AI, and not while the student types, chats, has a window open or chooses a plan. It asks the server when a page opens, when the app comes back in view, and every minute while someone is active. Links: `?shared=<topic>` or `?subject=&topic=`, plus `&comment=<id>` to open the comments at that one.
 
 ### Profile (`/profile`)
-`ProfileCard` holds, in this order: name and school year, subjects (add, rename, remove), vocab languages and their order, study session settings and "one subject per day", notes for Levi, what Levi remembers, the student's rules as plain sentences, and the PIN change. First run shows only the welcome fields.
+`ProfileCard` holds, in this order: name and school year, subjects (add, rename, remove), vocab languages and their order, study session settings and "one subject per day", notes for Levi, what Levi remembers, the student's rules as plain sentences, and the PIN change. First run shows only the welcome fields. `ChatGptCard` (Disconnect ChatGPT) is below it, only when ChatGPT is connected.
 
 ### Sign in (`/pin`)
 Unchanged: profile list, create profile with a 4-digit PIN, PIN pad. A wrong PIN shakes; too many tries lock the profile for a while. No other page is reachable without the session cookie.

@@ -32,6 +32,7 @@
     "generic": "Something went wrong. Please try again.",
     "network": "Could not reach the server.",
     "pin_required": "Please enter your PIN.",
+    "connect_invalid": "This link does not work any more. Go back to ChatGPT and connect again.",
     "bad_pin": "That PIN is not right.",
     "pin_locked": "Too many wrong tries. Try again in 5 minutes.",
     "pin_not_set": "This profile has no PIN yet. Ask for help to set one.",
@@ -571,6 +572,18 @@
       "confirmPin": "New PIN again",
       "changeSubmit": "Change PIN",
       "changed": "PIN changed"
+    },
+    "chatgpt": {
+      "connectTitle": "Connect ChatGPT to your planner?",
+      "can": "ChatGPT can see your tasks, tests and notes, add to your notes and tick off tasks. What it looks up goes to OpenAI, the company behind ChatGPT. It never sees your PIN.",
+      "who": "Who are you?",
+      "enterPin": "Type your PIN, then press Allow",
+      "allow": "Allow",
+      "no": "No, go back",
+      "title": "ChatGPT is connected",
+      "disconnect": "Disconnect ChatGPT",
+      "confirm": "Disconnect ChatGPT? It can no longer see your planner until you connect it again.",
+      "disconnected": "ChatGPT is disconnected."
     },
     "logout": {
       "button": "Switch profile / Log out",

@@ -193,3 +193,18 @@ Stable codes with a plain message and a next step, for example `in_past`, `after
 
 ## 12. Decisions
 **Decided:** "do it anyway" goes through `propose` with `direct: true` (one write path, Levi still never writes); no intent list (evals check tool calls instead); `get_setup` is a tool; `show_screen` is a tool, so a bad screen can be rejected and retried once in the loop; Levi is an action assistant first (section 2).
+
+## ChatGPT connection
+
+`server/mcp/` offers five tools to ChatGPT over MCP: `get_agenda`, `get_exams`, `get_topic_notes` (Levi's own tools), `add_to_note` (checked by `draft_note`, then saved at the end of the note) and `mark_task_done`. Planning stays with the app and Levi. No tool takes a student id.
+
+**Address:** `/mcp`, with OAuth. Without a good token it answers 401 and says where to log in.
+
+**Login** (`server/mcp/oauth.ts`, OAuth 2.1 with PKCE):
+1. ChatGPT reads `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, then opens `/connect`.
+2. The student picks their name, types their PIN (the normal check with its lock) and presses Allow. The PIN is always asked, also when somebody is logged in on that device.
+3. ChatGPT trades the code (2 minutes, once) at `/oauth/token` for an access token (1 hour) and a refresh token.
+
+Only ChatGPT's own addresses on chatgpt.com are accepted, there is no registration of other apps. Codes and tokens are signed, not stored. Each connection is a row in `chatgpt_connections`; every request looks it up, so **Disconnect ChatGPT** in Settings works at once. A refresh token that was already replaced (more than 2 minutes ago) ends the connection. Not used for 90 days: connect again.
+
+**Test address, to be removed:** `/connect/<MCP_TEST_CODE>/mcp` opens only the profile in `server/mcp/test-access.ts` (made-up data), without a login. 404 when `MCP_TEST_CODE` is not set.
