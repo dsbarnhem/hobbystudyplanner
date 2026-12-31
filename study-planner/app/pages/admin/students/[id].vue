@@ -29,7 +29,8 @@ const share = (done: number, total: number) => (total ? `${done} of ${total} (${
         </div>
       </section>
 
-      <AdminEasyHome :id="id" :name="s.name" :on="s.easyHome" />
+      <AdminSwitch :id="id" name="easy_home" title="Easy home" :on="s.easyHome">Musts, suggestions and a topic picker instead of the normal home page. {{ s.name }} sees it the next time the app loads, and does not see this switch.</AdminSwitch>
+      <AdminSwitch :id="id" name="new_engine" title="New engine" :on="s.newEngine">Not finished: only for the test student. For now it only decides on easy home and for the missed topics alert.</AdminSwitch>
 
       <section class="card space-y-4">
         <h2 class="text-lg font-bold">Upcoming exams</h2>

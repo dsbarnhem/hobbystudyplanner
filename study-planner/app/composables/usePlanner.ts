@@ -575,7 +575,8 @@ export function usePlanner() {
 
   /** Saves a plain edit and reloads. False = nothing was saved (the student saw why). `refreshAnyway`: also show the newest plan then. */
   async function saveDirect(fn: () => Promise<unknown>, refreshAnyway = false): Promise<boolean> {
-    if (!(await run(fn))) {
+    // Not the answer itself: a save may succeed without giving anything back.
+    if (!(await run(async () => (await fn(), true)))) {
       if (refreshAnyway) await refresh()
       return false
     }

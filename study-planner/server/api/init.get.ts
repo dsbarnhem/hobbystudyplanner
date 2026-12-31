@@ -4,13 +4,14 @@ import { easyDay } from '#shared/utils/engine-today'
 import { computeStreak } from '#shared/utils/streak'
 import { AgendaService } from '../services'
 import { ensureDefaultTasks } from '../utils/db'
-import { hasEasyHome, loadShownMusts, saveHomeChoice } from '../utils/easy-home'
+import { loadShownMusts, saveHomeChoice } from '../utils/easy-home'
 import { checkMissedMusts } from '../utils/missed-musts'
+import { isOn } from '../utils/switches'
 
 export default defineApiHandler(async (event) => {
   const profileId = requireProfileId(event)
   const { today } = parseQuery(event, z.object({ today: isoDateSchema }))
-  const [loaded, profile, easyHome] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId), hasEasyHome(profileId)])
+  const [loaded, profile, easyHome] = await Promise.all([loadSnapshot(profileId, today), loadProfile(profileId), isOn('easy_home', profileId)])
   let snapshot = loaded
   // For the admin, once a day. The student does not wait for it.
   event.waitUntil(checkMissedMusts(event))

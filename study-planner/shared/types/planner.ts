@@ -128,6 +128,8 @@ export interface ScheduleSnapshot {
   vocabLanguages?: string[]
   commitments?: Commitment[]
   /** The student's own scheduling rules (agenda_rules rows). `condition` is a rule expression, see 03-scheduling-engine.md. */
+  /** This student is on the new engine (docs/design/10-engine-replacement.md). */
+  newEngine?: boolean
   rules?: { id: number; action: 'never' | 'avoid' | 'prefer'; condition: string; remark: string }[]
 }
 

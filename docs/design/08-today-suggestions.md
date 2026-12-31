@@ -104,10 +104,12 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
 
 | Question | Function | Answer |
 |---|---|---|
-| What does today need? | `planToday` (`put-off.ts`) | `musts`, `atLeast`, `flexibility` per topic, `lastTomorrow` |
-| Not this one today? | `putOff` (`put-off.ts`) | level, moves, what stays, full days |
-| What does this button do? | `decideHome` (`easy-home.ts`) | the places to save |
+| What does today need? | `planToday` (`engine-today.ts`) | `musts`, `atLeast`, `flexibility` per topic, `lastTomorrow` |
+| Not this one today? | `putOff` (`engine-today.ts`) | level, moves, what stays, full days |
+| What does this button do? | `decideHome` (`engine-today.ts`) | the places to save |
 | Levi's and Calendar's requests | `propose` (`engine.ts`) | up to 3 options |
+
+**Two engines, for now.** A student with the `new_engine` switch gets these answers from the new planner ([10](10-engine-replacement.md), step 4). The rest of this section describes the old engine.
 
 **The search is shared.** `findRoom` (`replan.ts`) puts a topic on another day, pushes at most 3 others along and never makes a day worse. `putOff` uses it, and `propose` offers its plan as one of the options. When `findRoom` finds nothing for one topic, `putOff` asks `propose` the way Levi does, which also tries bigger changes. A plan with a warning (something left out, a longer or too full day) doesn't count.
 

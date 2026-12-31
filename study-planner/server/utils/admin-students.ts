@@ -1,7 +1,7 @@
 import type { IsoDate, StudentMemory } from '#shared/types/planner'
 import { loadMemories } from '../agent/memory'
 import { loadSnapshot, useDb } from './db'
-import { hasEasyHome } from './easy-home'
+import { isOn } from './switches'
 import { studentDetail, studentReport, type StudentDetail, type StudentReport } from './student-report'
 
 interface StudentFacts {
@@ -22,7 +22,7 @@ export interface AdminComment {
   createdAt: string
 }
 export type AdminStudent = StudentFacts & StudentReport
-export type AdminStudentDetail = StudentFacts & StudentDetail & { memories: StudentMemory[]; friends: string[]; comments: AdminComment[]; easyHome: boolean }
+export type AdminStudentDetail = StudentFacts & StudentDetail & { memories: StudentMemory[]; friends: string[]; comments: AdminComment[]; easyHome: boolean; newEngine: boolean }
 
 /** All students, or the one with this id. */
 async function loadFacts(id: number | null): Promise<StudentFacts[]> {
@@ -55,6 +55,6 @@ async function loadComments(id: number): Promise<AdminComment[]> {
 }
 
 export async function loadAdminStudent(id: number, today: IsoDate): Promise<AdminStudentDetail | null> {
-  const [[facts], snapshot, memories, friends, comments, easyHome] = await Promise.all([loadFacts(id), loadSnapshot(id, today), loadMemories(id), loadFriendNames(id), loadComments(id), hasEasyHome(id)])
-  return facts ? { ...facts, ...studentDetail(snapshot), memories, friends, comments, easyHome } : null
+  const [[facts], snapshot, memories, friends, comments, easyHome] = await Promise.all([loadFacts(id), loadSnapshot(id, today), loadMemories(id), loadFriendNames(id), loadComments(id), isOn('easy_home', id)])
+  return facts ? { ...facts, ...studentDetail(snapshot), memories, friends, comments, easyHome, newEngine: snapshot.newEngine ?? false } : null
 }

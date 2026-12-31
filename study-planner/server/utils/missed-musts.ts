@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import type { IsoDate } from '#shared/types/planner'
 import { missedMusts, type HomeChoiceRow, type MissedFacts } from '#shared/utils/missed-musts'
 import { dutchDay } from './daily'
+import { isOn } from './switches'
 
 // The alert to the admin about topics that had to be done and were not (docs/design/08-today-suggestions.md section 8).
 
@@ -54,7 +55,7 @@ async function findNewOf(profileId: number, day: IsoDate): Promise<void> {
   const sql = useDb()
   const [snapshot, easyHome, choices, added] = await Promise.all([
     loadSnapshot(profileId, day),
-    hasEasyHome(profileId),
+    isOn('easy_home', profileId),
     sql`SELECT day::text AS day, action, (SELECT array_agg((t->>'id')::int) FROM jsonb_array_elements(topics) t) AS "topicIds"
         FROM home_choices WHERE profile_id = ${profileId} AND day > ${day}::date - 60 ORDER BY id`,
     sql`SELECT id, created_at::date::text AS day FROM study_items WHERE profile_id = ${profileId} AND scheduled_date BETWEEN ${day}::date - 7 AND ${day}::date`

@@ -2,26 +2,7 @@ import type { IsoDate } from '#shared/types/planner'
 import type { HomeAction, PutOffLevel } from '#shared/utils/engine-today'
 import { useDb } from './db'
 
-// Easy home (docs/design/08-today-suggestions.md section 9): the hidden switch per student and the log of what they chose.
-
-/** One app_config row with the ids of the students who have it on: {"18": true}. No row = off for everyone. */
-const KEY = 'easy_home'
-
-export async function hasEasyHome(profileId: number): Promise<boolean> {
-  return (await useDb()`SELECT 1 FROM app_config WHERE key = ${KEY} AND value ? ${String(profileId)}::text`).length > 0
-}
-
-/** False when there is no such student. */
-export async function setEasyHome(profileId: number, on: boolean): Promise<boolean> {
-  const sql = useDb()
-  const id = String(profileId)
-  if (!(await sql`SELECT 1 FROM student_profile WHERE id = ${profileId}`).length) return false
-  if (on) {
-    await sql`INSERT INTO app_config (key, value) VALUES (${KEY}, jsonb_build_object(${id}::text, true))
-      ON CONFLICT (key) DO UPDATE SET value = app_config.value || EXCLUDED.value`
-  } else await sql`UPDATE app_config SET value = value - ${id}::text WHERE key = ${KEY}`
-  return true
-}
+// Easy home (docs/design/08-today-suggestions.md section 9): the log of what a student chose.
 
 export interface HomeChoice {
   action: HomeAction | 'must_shown' | 'undo'

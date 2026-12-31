@@ -102,7 +102,7 @@ export function useAdminApi() {
     logout: () => call('POST', 'logout', {}),
     listStudents: () => call<{ students: AdminStudent[] }>('GET', 'students', undefined, { today: localIsoDate() }),
     getStudent: (id: number) => call<AdminStudentDetail>('GET', `students/${id}`, undefined, { today: localIsoDate() }),
-    setEasyHome: (id: number, on: boolean) => call<{ on: boolean }>('PUT', `students/${id}/easy-home`, { on }),
+    setSwitch: (id: number, name: 'easy_home' | 'new_engine', on: boolean) => call<{ on: boolean }>('PUT', `students/${id}/switch`, { name, on }),
     listMissed: () => call<{ missed: MissedMustRow[] }>('GET', 'missed'),
     markMissedSeen: (id: number) => call('PUT', `missed/${id}/seen`),
     listMessages: () => call<{ messages: ParentMessageRow[] }>('GET', 'messages'),

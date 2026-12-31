@@ -1,3 +1,4 @@
+import { isOn } from './switches'
 import { withOwnRevisionNotes } from '#shared/utils/notes'
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
 import type {
@@ -111,7 +112,7 @@ export const mapProfile = (r: Row): StudentProfile => {
 
 export async function loadSnapshot(profileId: number, today: IsoDate): Promise<ScheduleSnapshot> {
   const sql = useDb()
-  const [days, exams, topics, items, profileRows, commitments, rules] = await Promise.all([
+  const [days, exams, topics, items, profileRows, commitments, rules, newEngine] = await Promise.all([
     sql`SELECT date::text AS date, day_type, session, remark, extra_minutes, no_homework FROM calendar_days WHERE profile_id = ${profileId} ORDER BY date`,
     sql`SELECT id, subject, title, exam_date::text AS exam_date, color FROM exams WHERE profile_id = ${profileId} ORDER BY exam_date, id`,
     sql`SELECT id, subject, name, study_note FROM topics WHERE profile_id = ${profileId} ORDER BY subject, name`,
@@ -119,7 +120,8 @@ export async function loadSnapshot(profileId: number, today: IsoDate): Promise<S
         FROM study_items WHERE profile_id = ${profileId} ORDER BY scheduled_date, id`,
     sql`SELECT settings, vocab_languages FROM student_profile WHERE id = ${profileId}`,
     sql`SELECT id, name, minutes, weekday, date::text AS date FROM commitments WHERE profile_id = ${profileId} AND (date IS NULL OR date >= ${today}::date) ORDER BY id`,
-    sql`SELECT id, action, condition, remark FROM agenda_rules WHERE profile_id = ${profileId} ORDER BY id`
+    sql`SELECT id, action, condition, remark FROM agenda_rules WHERE profile_id = ${profileId} ORDER BY id`,
+    isOn('new_engine', profileId)
   ])
   const settings = parseSettings(profileRows[0]?.settings)
   const vocabLanguages: string[] = profileRows[0]?.vocab_languages ?? []
@@ -132,7 +134,8 @@ export async function loadSnapshot(profileId: number, today: IsoDate): Promise<S
     vocabLanguages,
     commitments: commitments.map((r) => ({ id: Number(r.id), name: r.name, minutes: Number(r.minutes), weekday: r.weekday == null ? null : Number(r.weekday), date: (r.date as IsoDate | null) ?? null })),
     rules: rules.map((r) => ({ id: Number(r.id), action: r.action as 'never' | 'avoid' | 'prefer', condition: r.condition, remark: r.remark ?? '' })),
-    ...(settings ? { settings } : {})
+    ...(settings ? { settings } : {}),
+    ...(newEngine ? { newEngine } : {})
   }
 }
 

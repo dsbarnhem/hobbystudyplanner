@@ -95,9 +95,18 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 - "From scratch" makes holidays busier (160 instead of 80 minutes on most days) and school days lighter. That follows from grouping a subject as much as possible. Watch it in the trial week.
 - The season is planned from 18 December with a Christmas holiday until 3 January.
 
-### Step 4: easy home and the admin alert
+### Step 4: easy home and the admin alert (done)
 - "Finish today", the suggestions, the minimum, Not today, + and Catch up come from the new engine.
 - The missed topics alert uses the same answer.
+
+**How it is built**
+- `engine-today.ts` still makes the page's answer. It asks an engine five questions about days (`day-engine.ts`): new days for these topics, another day for this one, the possible days, the most urgent, is today too full. `day-engine-old.ts` and `planner/day.ts` both answer them; `snapshot.newEngine` chooses.
+- The switches are in `server/utils/switches.ts` and on the student's page in admin.
+- **The saved plan stands.** A day that is already longer than normal stays that long but never gets longer from a button on Home. Longer days are asked on the plan screen (step 5).
+- A topic the student put on a rest day by hand stays there.
+- "Not today" prefers another subject in its place.
+- The tests of easy home and the alert run on both engines.
+- Until step 5, Levi and the plan screen still use the old engine, also for a student who is switched on.
 
 ### Step 5: everything that asks for a plan
 - New exam, new topics, another exam date, sports, a day off and catch up go through the new engine inside `propose`.

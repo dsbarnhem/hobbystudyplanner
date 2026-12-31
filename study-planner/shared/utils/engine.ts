@@ -418,6 +418,7 @@ export function fingerprint(snapshot: ScheduleSnapshot): string {
     byId(snapshot.commitments ?? []).map((c) => [c.id, c.name, c.minutes, c.weekday, c.date]),
     byId(snapshot.rules ?? []).map((r) => [r.id, r.action, r.condition, r.remark]),
     Object.keys(settings).sort().map((k) => [k, settings[k as keyof typeof settings]]),
-    snapshot.vocabLanguages ?? []
+    snapshot.vocabLanguages ?? [],
+    snapshot.newEngine ?? false
   ]))
 }
