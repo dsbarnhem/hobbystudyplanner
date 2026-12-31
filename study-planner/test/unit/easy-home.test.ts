@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { IsoDate, StudyItem } from '../../shared/types/planner'
-import { catchUpPlan, easyToday, examTiles, lastDayIsTomorrow, missedTopics, notFinishedPlan } from '../../shared/utils/easy-home'
+import type { IsoDate, ScheduleSnapshot, StudyItem } from '../../shared/types/planner'
+import { decideHome, easyDay, planToday } from '../../shared/utils/engine-today'
 import en from '../../i18n/locales/en.json'
 import nl from '../../i18n/locales/nl.json'
 import { exam, item, resetIds, snap } from './helpers'
@@ -11,6 +11,11 @@ const SUN = '2026-12-13', MON = '2026-12-14', TUE = '2026-12-15', WED = '2026-12
 const maths = (date: IsoDate, p: Partial<StudyItem> = {}) => item({ kind: 'exam_prep', examId: 1, scheduledDate: date, ...p })
 const homework = (date: IsoDate, estMinutes = 80) => item({ subject: 'English', scheduledDate: date, estMinutes })
 const revision = (date: IsoDate) => maths(date, { kind: 'revision', estMinutes: 80 })
+/** The groups of the page, with the ids in them. */
+const show = (s: ScheduleSnapshot, shownToday?: Set<number>) => {
+  const d = easyDay(s, shownToday)
+  return { homework: d.homework, musts: d.musts.map((m) => m.id), suggestions: d.suggestions.map((i) => i.id), vocab: d.vocab.ids }
+}
 const ids = (list: StudyItem[]) => list.map((i) => i.id)
 
 beforeEach(() => resetIds())
@@ -18,92 +23,98 @@ beforeEach(() => resetIds())
 /** Maths test on Friday; Thursday is full. */
 const testOnFriday = (today: IsoDate, items: StudyItem[]) => snap({ today, exams: [exam({ examDate: FRI })], items: [...items, revision(THU), homework(THU)] })
 
-describe('easyToday', () => {
-  it('splits today into homework, musts and suggestions', () => {
+describe('easyDay', () => {
+  it('splits today into homework, musts, suggestions and vocab', () => {
     const [hw, must, vocab] = [homework(WED), maths(WED), item({ kind: 'vocab', subject: 'French', scheduledDate: WED })]
-    const r = easyToday(testOnFriday(WED, [hw, must, vocab]))
-    expect([ids(r.homework), ids(r.musts), ids(r.suggestions)]).toEqual([[hw.id], [must.id], [vocab.id]])
+    const r = show(testOnFriday(WED, [hw, must, vocab]))
+    expect([r.homework, r.musts, r.suggestions, r.vocab]).toEqual([[hw.id], [must.id], [], [vocab.id]])
   })
 
   it('a topic with room later is a suggestion', () => {
     const topic = maths(MON)
-    const r = easyToday(testOnFriday(MON, [topic]))
-    expect([ids(r.musts), ids(r.suggestions)]).toEqual([[], [topic.id]])
+    const r = show(testOnFriday(MON, [topic]))
+    expect([r.musts, r.suggestions]).toEqual([[], [topic.id]])
   })
 
   it('keeps a missed must on the list, before the ones of today', () => {
     const [now, missed] = [maths(WED), maths(TUE)]
-    expect(ids(easyToday(testOnFriday(WED, [now, missed, homework(WED, 130)])).musts)).toEqual([missed.id, now.id])
+    expect(show(testOnFriday(WED, [now, missed, homework(WED, 130)])).musts).toEqual([missed.id, now.id])
   })
 
   it('the revision is a must', () => {
     const s = testOnFriday(THU, [])
-    expect(easyToday(s).musts.map((i) => i.kind)).toEqual(['revision'])
+    expect(easyDay(s).musts).toMatchObject([{ revision: true, examDate: FRI }])
   })
 
   it('a finished must keeps its place', () => {
     const done = maths(WED, { status: 'done' })
     const s = testOnFriday(WED, [done])
-    expect(ids(easyToday(s, undefined, new Set([done.id])).musts)).toEqual([done.id])
-    expect(ids(easyToday(s).suggestions)).toEqual([done.id])
+    expect(show(s, new Set([done.id])).musts).toEqual([done.id])
+    expect(show(s).suggestions).toEqual([done.id])
   })
 
   it('shows every task of today exactly once', () => {
     const items = [homework(WED), maths(WED), maths(WED), item({ kind: 'vocab', scheduledDate: WED })]
-    const r = easyToday(testOnFriday(WED, items))
-    expect(ids([...r.homework, ...r.musts, ...r.suggestions]).sort()).toEqual(ids(items).sort())
+    const r = show(testOnFriday(WED, items))
+    expect([...r.homework, ...r.musts, ...r.suggestions, ...r.vocab].sort()).toEqual(ids(items).sort())
   })
-})
-
-it('lastDayIsTomorrow warns one day ahead only', () => {
-  const topic = maths(TUE)
-  expect(lastDayIsTomorrow(testOnFriday(TUE, [topic]), topic)).toBe(true)
-  const early = maths(MON)
-  expect(lastDayIsTomorrow(snap({ exams: [exam({ examDate: '2026-12-24' })], items: [early] }), early)).toBe(false)
 })
 
 describe('examTiles', () => {
   it('nearest test first, open topics in study order, no past tests or tests of today', () => {
     const [a, b, done] = [maths(WED), maths(TUE), maths(MON, { status: 'done' })]
     const exams = [exam({ id: 2, subject: 'History', examDate: '2026-12-24' }), exam({ examDate: FRI }), exam({ id: 3, examDate: MON }), exam({ id: 4, examDate: SUN })]
-    const tiles = examTiles(snap({ exams, items: [b, a, done, revision(THU)] }))
+    const { tiles } = easyDay(snap({ exams, items: [b, a, done, revision(THU)] }))
     expect(tiles.map((t) => [t.exam.id, t.daysLeft, t.total])).toEqual([[1, 4, 3], [2, 10, 0]])
-    expect(ids(tiles[0]!.open)).toEqual([a.id, b.id])
+    expect(tiles[0]!.open.map((i) => i.id)).toEqual([a.id, b.id])
   })
 })
 
-describe('catch up and not finished', () => {
-  it('a missed topic that still fits gets a new day; one that does not is a must instead', () => {
+describe('the buttons', () => {
+  it('+ puts the topic on today, also a parked one', () => {
+    const [later, parked] = [maths(WED), maths(SUN, { status: 'spillover' })]
+    const s = testOnFriday(MON, [later, parked])
+    expect(decideHome(s, 'add', [later.id]).places).toEqual([{ id: later.id, date: MON }])
+    expect(decideHome(s, 'add', [parked.id]).places).toEqual([{ id: parked.id, date: MON, status: 'pending' }])
+  })
+
+  it('not today on vocab skips it, and it leaves the list', () => {
+    const vocab = item({ kind: 'vocab', language: 'French', subject: 'French', scheduledDate: MON })
+    const s = testOnFriday(MON, [vocab])
+    expect(decideHome(s, 'not_today', [vocab.id])).toMatchObject({ stays: [], places: [{ id: vocab.id, status: 'spillover' }] })
+    expect(show({ ...s, items: s.items.map((i) => (i.id === vocab.id ? { ...i, status: 'spillover' as const } : i)) }).vocab).toEqual([])
+  })
+
+  it('catch up: a missed topic that still fits gets a new day; one that does not is a must instead', () => {
     const missed = maths(SUN)
     const s = testOnFriday(MON, [missed])
-    const list = missedTopics(s, easyToday(s).musts)
-    expect(ids(list)).toEqual([missed.id])
-    expect(catchUpPlan(s, list).moves.find((m) => m.itemId === missed.id)!.newDate! > MON).toBe(true)
+    expect(planToday(s).missed).toEqual([missed.id])
+    const d = decideHome(s, 'catch_up', [])
+    expect(d.asked).toEqual([missed.id])
+    expect(d.places.find((x) => x.id === missed.id)!.date > MON).toBe(true)
 
     resetIds()
     const late = maths(TUE)
     const full = testOnFriday(WED, [late])
-    expect(ids(easyToday(full).musts)).toEqual([late.id])
-    expect(missedTopics(full, easyToday(full).musts)).toEqual([])
+    expect(planToday(full).musts).toEqual([late.id])
+    expect(planToday(full).missed).toEqual([])
   })
 
-  it('a parked topic gets a day again', () => {
+  it('catch up: a parked topic gets a day again', () => {
     const parked = maths(SUN, { status: 'spillover' })
-    const s = testOnFriday(MON, [parked])
-    expect(ids(missedTopics(s, []))).toEqual([parked.id])
-    expect(catchUpPlan(s, [parked])).toMatchObject({ stays: [], moves: [{ itemId: parked.id }] })
+    expect(decideHome(testOnFriday(MON, [parked]), 'catch_up', [])).toMatchObject({ stays: [], places: [{ id: parked.id, status: 'pending' }] })
   })
 
   it('not finished: topics move, homework that cannot move stays', () => {
-    const [topic, hw] = [maths(MON), homework(MON)]
-    const r = notFinishedPlan(testOnFriday(MON, [topic, hw]))
-    expect(r.moves.map((m) => m.itemId)).toEqual([topic.id])
-    expect(r).toMatchObject({ homeworkMoved: [], homeworkStays: 1, stays: [] })
+    const topic = maths(MON)
+    const d = decideHome(testOnFriday(MON, [topic, homework(MON)]), 'not_finished', [])
+    expect(d.places.map((x) => x.id)).toEqual([topic.id])
+    expect(d).toMatchObject({ homeworkTo: null, homeworkStays: 1, stays: [] })
   })
 
   it('not finished on Friday: homework goes to the weekend', () => {
     const hw = homework(FRI)
-    expect(notFinishedPlan(snap({ today: FRI, items: [hw] })).homeworkMoved).toEqual([{ id: hw.id, date: '2026-12-19' }])
+    expect(decideHome(snap({ today: FRI, items: [hw] }), 'not_finished', [])).toMatchObject({ homeworkTo: '2026-12-19', places: [{ id: hw.id, date: '2026-12-19' }] })
   })
 })
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
-const { status, loadError, easyHome, init, dispatch, onOpenTarget } = usePlanner()
+const { status, loadError, easyDay, init, dispatch, onOpenTarget } = usePlanner()
 const { errorText } = useUiText()
 
 // Home starts on today every time it loads, so a day Levi opens is picked after loading.
@@ -33,7 +33,7 @@ onMounted(async () => {
     <template v-else>
       <FriendNews class="mb-4" />
       <DailyCheckinCard class="mb-4" />
-      <EasyHome v-if="easyHome" />
+      <EasyHome v-if="easyDay" />
       <SurfaceRenderer v-else />
     </template>
   </div>

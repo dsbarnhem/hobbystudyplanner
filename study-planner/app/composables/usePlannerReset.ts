@@ -13,7 +13,7 @@ export function usePlannerReset() {
   const pendingDraft = useState<unknown>('planner.pendingDraft', () => null)
   const streak = useState<number>('planner.streak', () => 0)
   const profile = useState<unknown>('planner.profile', () => null)
-  const easyHome = useState<boolean>('planner.easyHome', () => false)
+  const easyDay = useState<unknown>('planner.easyDay', () => null)
   const today = useState<string>('planner.today', () => '')
   const status = useState<string>('planner.status', () => 'idle')
   const loadError = useState<string>('planner.error', () => '')
@@ -46,7 +46,7 @@ export function usePlannerReset() {
     pendingDraft.value = null
     streak.value = 0
     profile.value = null
-    easyHome.value = false
+    easyDay.value = null
     today.value = ''
     status.value = 'idle'
     loadError.value = ''

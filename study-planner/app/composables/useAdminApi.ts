@@ -3,6 +3,7 @@ import { localIsoDate } from '#shared/utils/dates'
 import type { ReviewReport } from '~~/server/agent/review'
 import type { AiLimits, UsageReport } from '~~/server/agent/usage'
 import type { AgentRow, AgentVersionRow, RunDetail, RunFilter, RunRow, SentPrompt } from '~~/server/utils/admin-runs'
+import type { MissedMustRow } from '~~/server/utils/missed-musts'
 import type { ParentMessageRow } from '~~/server/utils/parent-messages'
 import type { AdminStudent, AdminStudentDetail } from '~~/server/utils/admin-students'
 import { ApiError } from '~/composables/useApi'
@@ -47,6 +48,8 @@ export interface AdminReview {
 export interface AdminAttention {
   /** Students with something overdue or an exam that will not fit. */
   students: number
+  /** Missed topics the admin has not seen yet. */
+  missed: number
   /** The last 24 hours. */
   failedRuns: number
   errors: number
@@ -100,6 +103,8 @@ export function useAdminApi() {
     listStudents: () => call<{ students: AdminStudent[] }>('GET', 'students', undefined, { today: localIsoDate() }),
     getStudent: (id: number) => call<AdminStudentDetail>('GET', `students/${id}`, undefined, { today: localIsoDate() }),
     setEasyHome: (id: number, on: boolean) => call<{ on: boolean }>('PUT', `students/${id}/easy-home`, { on }),
+    listMissed: () => call<{ missed: MissedMustRow[] }>('GET', 'missed'),
+    markMissedSeen: (id: number) => call('PUT', `missed/${id}/seen`),
     listMessages: () => call<{ messages: ParentMessageRow[] }>('GET', 'messages'),
     sendMessage: (profileId: number | null, body: string) => call<{ sent: number }>('POST', 'messages', { profileId, body }),
     deleteMessage: (id: number) => call('DELETE', `messages/${id}`),

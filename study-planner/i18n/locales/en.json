@@ -637,70 +637,78 @@
     "easy": {
       "today": "today",
       "tomorrow": "tomorrow",
-      "musts": "Today's the day for this",
-      "also": "Let's do these today too",
-      "shallWe": "Shall we do these today?",
+      "musts": "Let's finish these today, so you're ready for your exam",
+      "suggestions": "Let's do these today",
       "notToday": "Not today",
-      "cantToday": "I can't do this today",
       "lastTomorrow": "Tomorrow is the last day for this",
-      "whyTopic": "Test {day}, no other day left.",
-      "whyRevision": "Test {day}: go over everything once more.",
-      "stillOpen": "Still open from {day}.",
+      "whyTopic": "Exam: {day}. No other day left.",
+      "whyRevision": "Exam: {day}. Go over everything once more.",
+      "stillOpen": "Not finished on {day}.",
       "pickTitle": "Pick something else",
-      "nothingToday": "Nothing for a test today. Want to get ahead?",
-      "noExams": "No tests coming up. Got one? Add it and I'll help you plan.",
-      "toExams": "Add a test",
+      "nothingToday": "Nothing for an exam today. Want to get ahead?",
+      "noExams": "No exams coming up.",
+      "toExams": "Add an exam",
       "noTopics": "No topics yet",
       "allDone": "All done 🎉",
       "topicsLeft": "1 topic left | {count} topics left",
       "nextUp": "Next up",
       "addTopic": "Do {topic} today",
-      "showAll": "Show all tests",
+      "showAll": "Show all exams",
       "showLess": "Show fewer",
       "undo": "Undo",
       "undone": "Everything is back where it was.",
       "tryIt": "OK, I'll try",
       "talk": "Talk to Levi",
-      "parentSees": "Your parents can see which topics don't work out, so they can help.",
-      "full": "Already full: {days}.",
+      "parentSees": "Your parents can see this, so they can help.",
       "moreStay": "The same goes for 1 other topic. | The same goes for {count} other topics.",
       "someMoved": "I found a new day for 1 topic. | I found a new day for {count} topics.",
-      "alsoMoved": "To make room, {subject} moves to {day}. Everything still fits.",
+      "alsoMoved": "{subject} moves to {day} to make room.",
       "lastDay": "The last good day is {day}.",
-      "longDay": "That's about {hours} hours of work today, OK?",
+      "longDay": "That's about {hours} hours of work today.",
       "homeworkMoved": "Homework moves to {day}.",
       "say": {
         "fits": {
-          "v1": "Sure! {subject} moves to {day}.",
-          "v2": "No problem, we'll save {subject} for {day}.",
-          "v3": "Fine, we'll do {subject} {day}.",
-          "v4": "OK, {subject} is now planned for {day}."
+          "v1": "OK! {subject} moves to {day}.",
+          "v2": "No problem. We'll do {subject} {day}.",
+          "v3": "Sure! {subject} is now planned for {day}.",
+          "v4": "Fine! {subject} moves to {day}."
         },
         "last_chance": {
-          "v1": "OK! {subject} moves to {day}, but that's the last good day for it. Deal?",
-          "v2": "Fine, {subject} moves to {day}. After that there's no room left, so let's do it then.",
-          "v3": "Sure, we'll save {subject} for {day}. That really is the last chance, OK?",
-          "v4": "OK, {subject} is now {day}. Keep that one, it's the last day that works."
+          "v1": "OK! {subject} moves to {day}. That's the last day for it.",
+          "v2": "Sure! We'll do {subject} {day}. That's the last chance.",
+          "v3": "Fine! {subject} moves to {day}. After that there's no room left.",
+          "v4": "OK! {subject} is now {day}. Finish it then, it's the last day."
         },
         "many": {
-          "v1": "No worries. I found a new day for {count} topics.",
-          "v2": "Done! {count} topics have a new day.",
-          "v3": "It happens. {count} topics are planned again.",
-          "v4": "All sorted: {count} topics have a new spot."
+          "v1": "Done! {count} topics have a new day.",
+          "v2": "No worries. {count} topics have a new day.",
+          "v3": "OK! I found a new day for {count} topics.",
+          "v4": "All sorted. {count} topics have a new day."
         },
         "add": {
-          "v1": "Nice, {topic} is on today!",
-          "v2": "Good pick! {topic} is on your list.",
-          "v3": "Let's go for {topic} today.",
-          "v4": "{topic} it is. Have fun!"
+          "v1": "Nice! {topic} is on today's list.",
+          "v2": "Good pick! {topic} is on today's list.",
+          "v3": "Great! We'll do {topic} today.",
+          "v4": "OK! {topic} is on today's list."
         },
         "no_room": {
-          "v1": "I get it. But {topic} won't fit anywhere else before the test ({day}). Shall we just start and see how far you get? I'll keep it on your list.",
-          "v2": "I'd love to move {topic}, but there's no room left before the test ({day}). Try ten minutes? It stays on your list.",
-          "v3": "Not feeling it, I know. Still, today is the only spot for {topic} before the test ({day}). Start small? It stays on your list.",
-          "v4": "Tough one: {topic} has no other day before the test ({day}). Even a little helps. I'll keep it on your list."
+          "v1": "{topic} doesn't fit on another day. Your exam: {day}. Shall we start with 10 minutes?",
+          "v2": "I can't move {topic}, the other days are full. Your exam: {day}. Just try 10 minutes?",
+          "v3": "There's no room for {topic} later. Your exam: {day}. Shall we start small?",
+          "v4": "There's no other day for {topic}. Your exam: {day}. Even 10 minutes helps!"
+        },
+        "swap": {
+          "v1": "OK! {subject} moves to {day}. Let's do {topic} today instead.",
+          "v2": "No problem. {subject} is now {day}. Today we do {topic}.",
+          "v3": "Sure, we swap! {topic} today, {subject} {day}.",
+          "v4": "Fine! {subject} moves to {day}. {topic} takes its place today."
         }
-      }
+      },
+      "atLeast": "Finish 1 exam topic today. You choose which! | Finish {count} exam topics today. You choose which!",
+      "vocabSkipped": "OK! No vocab today.",
+      "vocab": "Let's do {minutes} minutes of vocab: {language}",
+      "homework": "First, your homework",
+      "skip": "Skip"
     }
   }
 }

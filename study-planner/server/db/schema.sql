@@ -391,3 +391,18 @@ CREATE TABLE IF NOT EXISTS home_choices (
 );
 
 CREATE INDEX IF NOT EXISTS idx_home_choices_profile ON home_choices (profile_id, day);
+
+-- A topic that had to be done and was not, for the alert to the admin. Kept when the topic is done later or deleted: item_id is no foreign key.
+CREATE TABLE IF NOT EXISTS missed_musts (
+  id SERIAL PRIMARY KEY,
+  profile_id INT NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+  item_id INT NOT NULL,
+  due_date DATE NOT NULL,
+  subject VARCHAR(64) NOT NULL,
+  topic VARCHAR(200) NOT NULL,
+  exam_date DATE NOT NULL,
+  facts JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  seen_at TIMESTAMPTZ,
+  UNIQUE (item_id, due_date)
+);

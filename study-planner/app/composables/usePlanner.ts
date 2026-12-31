@@ -1,3 +1,4 @@
+import type { EasyDay } from '#shared/utils/engine-today'
 import type {
   DayType,
   IsoDate,
@@ -81,8 +82,8 @@ export function usePlanner() {
   const streak = useState<number>('planner.streak', () => 0)
   const profile = useState<StudentProfile | null>('planner.profile', () => null)
   const agentEnabled = useState<boolean>('planner.agentEnabled', () => Boolean(useRuntimeConfig().public.agentEnabled))
-  /** The admin gave this student the easy home page. */
-  const easyHome = useState<boolean>('planner.easyHome', () => false)
+  /** What the engine says about today, for easy home. Null = the normal home page. */
+  const easyDay = useState<EasyDay | null>('planner.easyDay', () => null)
   const today = useState<string>('planner.today', () => '')
   const status = useState<LoadStatus>('planner.status', () => 'idle')
   const loadError = useState<string>('planner.error', () => '')
@@ -354,7 +355,7 @@ export function usePlanner() {
     streak.value = d.streak
     profile.value = d.profile
     if (typeof d.agentEnabled === 'boolean') agentEnabled.value = d.agentEnabled
-    easyHome.value = d.easyHome === true
+    easyDay.value = d.easyDay ?? null
     today.value = d.snapshot.today
     if (opened) home.value = resolveHome({ type: 'opened' }, initialHome(d.snapshot.today), d.snapshot)
   }
@@ -932,7 +933,7 @@ export function usePlanner() {
     streak,
     profile,
     agentEnabled,
-    easyHome,
+    easyDay,
     today,
     status,
     loadError,

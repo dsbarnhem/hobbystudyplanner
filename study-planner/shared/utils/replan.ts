@@ -408,14 +408,14 @@ function isNoWorse(now: Metrics, before: Metrics): boolean {
 }
 
 /**
- * Gives every topic that is on a blocked day a new one, pushing as few others along as possible. Unlike the options
- * above it never settles for a worse week: null when there is no such plan. Same days, rules and costs as `findOptions`.
+ * Gives these topics a new day, pushing as few others along as possible. Unlike the options above it never settles for
+ * a worse week: null when there is no such plan. Same days, rules and costs as `findOptions`.
  */
-export function findRoom(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: ReadonlySet<number> = new Set()): ItemMove[] | null {
+export function findRoom(snapshot: ScheduleSnapshot, topicIds: ReadonlySet<number>, blocks: Block[] = [], holdIds: ReadonlySet<number> = new Set()): ItemMove[] | null {
   const p = buildProblem(snapshot, blocks, holdIds)
   const before = measure(p, new Map(p.items.map((i) => [i.id, i.scheduledDate])))
   const limit = (day: IsoDate) => Math.max(p.budget(day), before.minutes.get(day) ?? 0)
-  const leaving = p.items.filter((i) => !p.allowed.get(i.id)!.includes(i.scheduledDate))
+  const leaving = p.items.filter((i) => topicIds.has(i.id))
 
   // One plan that is changed and changed back while searching: copying it at every step is what makes this slow.
   const plan: Plan = new Map()
@@ -505,4 +505,26 @@ export function findRoom(snapshot: ScheduleSnapshot, blocks: Block[], holdIds: R
     for (const i of p.items) place(i, (best as Plan).get(i.id) ?? null)
   }
   return p.items.filter((i) => plan.get(i.id) !== i.scheduledDate).map((i) => ({ itemId: i.id, newDate: plan.get(i.id)!, newStatus: 'pending' }))
+}
+
+/**
+ * How flexible a plan is: per open exam topic, the other days after today it could go to without moving anything else.
+ * A plan is as flexible as its tightest topics.
+ */
+export function spareDays(snapshot: ScheduleSnapshot): Map<number, IsoDate[]> {
+  const p = buildProblem(snapshot, [{ dates: [snapshot.today] }], new Set())
+  const { minutes } = measure(p, new Map(p.items.map((i) => [i.id, i.scheduledDate])))
+  return new Map(p.items.map((i) => [i.id, p.allowed.get(i.id)!.filter((d) => d !== i.scheduledDate && (minutes.get(d) ?? 0) + i.estMinutes <= p.budget(d))]))
+}
+
+/** Per open exam topic: the days after today it could ever be on, counting only the work there that cannot move. */
+export function possibleDays(snapshot: ScheduleSnapshot): Map<number, IsoDate[]> {
+  const p = buildProblem(snapshot, [{ dates: [snapshot.today] }], new Set())
+  return new Map(p.items.map((i) => [i.id, p.allowed.get(i.id)!.filter((d) => (p.fixedMinutes.get(d) ?? 0) + i.estMinutes <= p.budget(d))]))
+}
+
+/** The open exam topics that may be done today. */
+export function allowedToday(snapshot: ScheduleSnapshot): Set<number> {
+  const p = buildProblem(snapshot, [], new Set())
+  return new Set(p.items.filter((i) => p.allowed.get(i.id)!.includes(snapshot.today)).map((i) => i.id))
 }

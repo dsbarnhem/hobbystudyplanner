@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const emit = defineEmits<{ attention: [] }>()
 const { listStudents, formatTime } = useAdminApi()
 const { data: students, error, load } = useAdminLoad(async () => (await listStudents()).students)
 </script>
@@ -6,6 +7,7 @@ const { data: students, error, load } = useAdminLoad(async () => (await listStud
 <template>
   <div class="space-y-4">
     <h1 class="text-xl font-bold">Students</h1>
+    <AdminMissed @seen="emit('attention')" />
     <AdminLoading v-if="!students" :error="error" @retry="load" />
     <p v-else-if="!students.length" class="text-slate-500">No students yet.</p>
     <AdminMessages v-if="students?.length" :students="students" />

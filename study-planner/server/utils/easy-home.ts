@@ -1,5 +1,5 @@
-import { z } from 'zod'
 import type { IsoDate } from '#shared/types/planner'
+import type { HomeAction, PutOffLevel } from '#shared/utils/engine-today'
 import { useDb } from './db'
 
 // Easy home (docs/design/08-today-suggestions.md section 9): the hidden switch per student and the log of what they chose.
@@ -23,14 +23,20 @@ export async function setEasyHome(profileId: number, on: boolean): Promise<boole
   return true
 }
 
-export const homeChoiceSchema = z.object({
-  action: z.enum(['must_shown', 'add', 'not_today', 'not_finished', 'catch_up', 'cant_today', 'undo']),
-  /** What the check said, for actions that ran it. */
-  level: z.enum(['fits', 'fits_others', 'last_chance', 'no_room']).optional(),
-  topicIds: z.array(z.number().int().positive()).min(1).max(100)
-}).strict()
+export interface HomeChoice {
+  action: HomeAction | 'must_shown' | 'undo'
+  /** What the engine said, for actions that moved something away. */
+  level?: PutOffLevel
+  topicIds: number[]
+}
 
-export type HomeChoice = z.infer<typeof homeChoiceSchema>
+/** What this student has seen today as "finish today". */
+export async function loadShownMusts(profileId: number, day: IsoDate): Promise<Set<number>> {
+  const rows = await useDb()`
+    SELECT DISTINCT (t->>'id')::int AS id FROM home_choices, jsonb_array_elements(topics) t
+    WHERE profile_id = ${profileId} AND day = ${day}::date AND action = 'must_shown'`
+  return new Set(rows.map((r) => Number(r.id)))
+}
 
 /** Keeps the names and dates too: a topic can be moved or deleted later. A must is written once a day. Returns false when none of the topics are theirs. */
 export async function saveHomeChoice(profileId: number, day: IsoDate, { action, level, topicIds }: HomeChoice): Promise<boolean> {

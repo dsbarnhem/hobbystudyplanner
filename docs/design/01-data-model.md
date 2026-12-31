@@ -109,6 +109,7 @@ Escalation order for a new task: empty slot, then move tasks, then `extended` (s
 - `topic_reads`: `topic_id, profile_id, seen_at`. Gives "new" and the number of new comments.
 
 - `home_choices`: `profile_id, day, action, level, topics`. What the student chose on easy home ([08](08-today-suggestions.md)).
+- `missed_musts`: `profile_id, item_id, due_date, subject, topic, exam_date, facts, seen_at`. A topic that had to be done and was not, for the alert to the admin ([08](08-today-suggestions.md) section 8). One row per topic and day.
 - `parent_messages`: `profile_id, body <= 300, seen_at`. From the admin to one student, or one row for each. `seen_at` is set by "Got it".
 
 These are not in the snapshot, so Levi and the engine never see them.

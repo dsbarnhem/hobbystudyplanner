@@ -3,7 +3,7 @@ import { checkAgenda, newlyFullDays, type AgendaStatus } from './agenda'
 import { summarizeChange } from './change-summary'
 import { planChanges, type ChangeError, type PlanChangesResult } from './changes'
 import { effectiveDayType, effectiveSession } from './rules'
-import { findOptions } from './replan'
+import { findOptions, findRoom, spareDays } from './replan'
 import { findFirstFreeDate } from './slots'
 import { dayBudgetMinutes, dayLoadMinutes, isVocabSession, isRevisionItem } from './workload'
 
@@ -33,6 +33,8 @@ export interface OptionImpact {
   moved: number
   usesExtended: boolean
   usesMax: boolean
+  /** The flexibility of the plan: how many exam topics have no other day with room. Lower is more flexible. */
+  tightTopics: number
 }
 
 export interface AgendaOption {
@@ -108,7 +110,7 @@ function formatDay(date: IsoDate, locale: Locale): string {
 }
 
 type Failure = { ok: false; error: ChangeError; index: number }
-type Candidate = { option: Omit<AgendaOption, 'id' | 'recommended'>; status: AgendaStatus }
+type Candidate = { option: Omit<AgendaOption, 'id' | 'recommended'>; status: AgendaStatus; otherDay?: boolean }
 
 /**
  * Computes impact metrics for an option by comparing `before` and `after` snapshots.
@@ -142,7 +144,8 @@ function computeImpact(before: ScheduleSnapshot, after: ScheduleSnapshot, change
     additionalMinutes,
     moved: movedCount,
     usesExtended,
-    usesMax
+    usesMax,
+    tightTopics: [...spareDays(after).values()].filter((days) => !days.length).length
   }
 }
 
@@ -323,23 +326,26 @@ export function propose(changes: ProposedChange[], snapshot: ScheduleSnapshot, p
   if (!params.direct && (first.impacted.length || first.option.warnings.length)) {
     const alternative = otherDay(changes, snapshot, params, ctx)
     const built = alternative ? build(alternative, snapshot, params, ctx) : null
-    if (built?.ok) found.push({ option: built.option, status: built.status })
+    if (built?.ok) found.push({ option: built.option, status: built.status, otherDay: true })
   }
 
   if (!params.direct && first.impacted.length) {
-    const replan = findOptions(withParams(first.requestedAfter, params), [], first.asked)
-    const order = ['least_change', 'balanced', 'light_days']
-    for (const alt of [...replan.options].sort((a, b) => order.indexOf(a.style) - order.indexOf(b.style))) {
-      // The solver leaves revision alone; a revision that has to follow a moved test comes from the repairs.
-      // Vocab sessions are never moved: only the ones the change displaces are cancelled.
-      const revisionIds = new Set(first.requestedAfter.items.filter(isRevisionItem).map((i) => i.id))
-      const fromRepairs = (id: number) => revisionIds.has(id) || isVocab(id, first.requestedAfter)
-      const moves: Move[] = [
-        ...first.impacted.filter((m) => fromRepairs(m.itemId)),
-        ...alt.cascade.filter((m) => !fromRepairs(m.itemId)).map((m) => ({ itemId: m.itemId, to: m.to }))
-      ]
+    const target = withParams(first.requestedAfter, params)
+    // The solver leaves revision alone; a revision that has to follow a moved test comes from the repairs.
+    // Vocab sessions are never moved: only the ones the change displaces are cancelled.
+    const revisionIds = new Set(first.requestedAfter.items.filter(isRevisionItem).map((i) => i.id))
+    const fromRepairs = (id: number) => revisionIds.has(id) || isVocab(id, first.requestedAfter)
+    const consider = (solved: Move[]) => {
+      const moves = [...first.impacted.filter((m) => fromRepairs(m.itemId)), ...solved.filter((m) => !fromRepairs(m.itemId))]
       const done = finalize(changes, moves, [], first.requestedAfter, snapshot, ctx, true)
-      if (done.ok) found.push({ option: done.option, status: alt.unplacedItemIds.length ? 'doesnt_fit' : tooFull(done.option) ? 'tight' : 'fixed' })
+      if (done.ok) found.push({ option: done.option, status: moves.some((m) => !m.to && !isVocab(m.itemId, first.requestedAfter)) ? 'doesnt_fit' : tooFull(done.option) ? 'tight' : 'fixed' })
+    }
+    // The fewest moves that make no day worse: the same search easy home uses, so the page and Levi agree on what fits.
+    const room = findRoom(target, new Set(first.impacted.map((m) => m.itemId)), [], first.asked)
+    if (room) consider(room.map((m) => ({ itemId: m.itemId, to: m.newDate! })))
+    const order = ['least_change', 'balanced', 'light_days']
+    for (const alt of [...findOptions(target, [], first.asked).options].sort((a, b) => order.indexOf(a.style) - order.indexOf(b.style))) {
+      consider(alt.cascade.map((m) => ({ itemId: m.itemId, to: m.to })))
     }
   }
 
@@ -359,7 +365,10 @@ export function propose(changes: ProposedChange[], snapshot: ScheduleSnapshot, p
     if (c.option.impact.usesExtended) return 1
     return 0
   }
-  const sorted = [...unique].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_OPTIONS)
+  // Equally good: what was asked before another day, then the fewest moves, then the most flexible plan.
+  const sorted = [...unique]
+    .sort((a, b) => rank(a) - rank(b) || Number(!!a.otherDay) - Number(!!b.otherDay) || a.option.impact.moved - b.option.impact.moved || a.option.impact.tightTopics - b.option.impact.tightTopics)
+    .slice(0, MAX_OPTIONS)
   const best = sorted[0]!
   const status: ProposeStatus = sorted.length === 1 && best.status === 'clean' && best.option.impact.moved === 0 ? 'CONFIRM' : 'OPTIONS'
 

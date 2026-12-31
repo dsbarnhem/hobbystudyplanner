@@ -14,9 +14,9 @@ import type {
 import type { NoteDiscussion, SocialOverview } from '#shared/types/social'
 import type { ProposeParams, ProposeResult } from '#shared/utils/engine'
 import type { NoteBlock, NoteDraft } from '#shared/utils/notes'
+import type { EasyDay, HomeAction, HomeDecision, Place } from '#shared/utils/engine-today'
 import type { UiContext } from '#shared/utils/ui-context'
 import type { OpenTarget } from '#shared/utils/open-target'
-import type { HomeChoice } from '~~/server/utils/easy-home'
 import { localIsoDate } from '#shared/utils/dates'
 
 /** Any failed API call. `code` is the stable error code from the server (homework_fixed, bad_pin, ...). */
@@ -41,8 +41,8 @@ export interface InitData {
   streak: number
   profile: StudentProfile | null
   agentEnabled?: boolean
-  /** The admin gave this student the easy home page. */
-  easyHome?: boolean
+  /** What the engine says about today. Null = this student has the normal home page. */
+  easyDay?: EasyDay | null
 }
 
 export interface ProposedItem {
@@ -303,10 +303,9 @@ export function useApi() {
       mutate<{ applied: number }>('POST', '/api/agenda/schedule', b),
 
 
-    /** Easy home: what the student chose. Best effort, it must never get in the way. */
-    saveHomeChoice: (b: HomeChoice): void => {
-      mutate('POST', '/api/home/choices', { ...b }).catch((e) => reportClientError('caught', e))
-    },
+    /** A button on easy home: the engine decides and it is saved. */
+    homeAction: (action: HomeAction, topicIds: number[] = []) => mutate<HomeDecision>('POST', '/api/home/action', { action, topicIds }),
+    homeUndo: (places: Place[]) => mutate<null>('POST', '/api/home/undo', { places }),
 
     /** The route may not exist yet (404). Callers handle ApiError with status 404. */
     copilot: (message: string, history: { role: 'user' | 'assistant'; text: string }[]) =>

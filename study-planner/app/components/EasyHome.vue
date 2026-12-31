@@ -6,7 +6,7 @@ const { t } = useI18n()
 const router = useRouter()
 const { home, today, agentEnabled, openTaskBook } = usePlanner()
 const { tt } = useUiText()
-const { list, tiles, missed, lastDayTomorrow, answer, busy, canUndo, reason, notToday, add, cantToday, notFinished, catchUp, undo, closeAnswer, talkToLevi } = useEasyHome()
+const { easyDay, sections, answer, busy, canUndo, lineUnder, notToday, add, notFinished, catchUp, undo, closeAnswer, talkToLevi } = useEasyHome()
 
 // Other days live in the calendar. Only Levi opens one from here.
 watch(
@@ -17,16 +17,7 @@ watch(
   { immediate: true }
 )
 
-const sections = computed(() => {
-  const { homework, musts, suggestions } = list.value
-  return [
-    { key: 'homework', title: t('ui.kind.homework'), items: homework },
-    { key: 'musts', title: t('ui.easy.musts'), items: musts },
-    { key: 'suggestions', title: homework.length || musts.length ? t('ui.easy.also') : t('ui.easy.shallWe'), items: suggestions }
-  ]
-})
-const nothingToday = computed(() => ![...list.value.musts, ...list.value.suggestions].some((i) => i.examId != null))
-const isMust = (id: number) => list.value.musts.some((i) => i.id === id)
+const isMust = (id: number) => easyDay.value?.musts.some((m) => m.id === id)
 
 /** The calm lines of the normal home page. Missed topics have their own line here. */
 const banner = computed(() => {
@@ -45,8 +36,8 @@ watch(answer, async (a) => {
 
 <template>
   <div class="space-y-4">
-    <div v-if="missed.length" class="flex flex-wrap items-center gap-3 rounded-3xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">
-      <p class="flex-1 text-sm font-medium sm:text-base">{{ t('banner.behind', { count: missed.length }) }}</p>
+    <div v-if="easyDay?.missed" class="flex flex-wrap items-center gap-3 rounded-3xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">
+      <p class="flex-1 text-sm font-medium sm:text-base">{{ t('banner.behind', { count: easyDay.missed }) }}</p>
       <button class="btn btn-soft !min-h-11" type="button" :disabled="busy" @click="catchUp">{{ t('ui.surface.catchUp') }}</button>
     </div>
     <p v-else-if="banner && !answer" class="rounded-3xl bg-indigo-50 p-4 text-sm font-medium text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">{{ banner }}</p>
@@ -72,17 +63,13 @@ watch(answer, async (a) => {
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:items-start">
       <DayChecklist :date="today" :sections="sections" :busy="busy" @not-finished="notFinished">
         <template #topic-action="{ item }">
-          <button v-if="item.status === 'pending' && !isMust(item.id)" class="btn btn-soft shrink-0 !min-h-11 !px-3 text-xs" type="button" :disabled="busy" @click="notToday(item)">{{ t('ui.easy.notToday') }}</button>
+          <button v-if="item.status !== 'done' && !isMust(item.id)" class="btn btn-soft shrink-0 !min-h-11 !px-3 text-xs" type="button" :disabled="busy" @click="notToday(item)">{{ item.kind === 'vocab' ? t('ui.easy.skip') : t('ui.easy.notToday') }}</button>
         </template>
         <template #under="{ item }">
-          <div v-if="item.status === 'pending' && isMust(item.id)" class="flex flex-wrap items-center gap-x-3 pl-13 text-xs sm:pl-14">
-            <p class="font-medium text-slate-700 dark:text-slate-200">{{ reason(item) }}</p>
-            <button class="min-h-11 text-slate-500 underline underline-offset-2 hover:text-slate-700 dark:text-slate-400" type="button" :disabled="busy" @click="cantToday(item)">{{ t('ui.easy.cantToday') }}</button>
-          </div>
-          <p v-else-if="lastDayTomorrow.has(item.id)" class="pb-1 pl-13 text-xs font-medium text-slate-700 sm:pl-14 dark:text-slate-200">{{ t('ui.easy.lastTomorrow') }}</p>
+          <p v-if="item.status !== 'done' && lineUnder(item.id)" class="pb-1 pl-13 text-xs font-medium text-slate-700 sm:pl-14 dark:text-slate-200">{{ lineUnder(item.id) }}</p>
         </template>
       </DayChecklist>
-      <EasyTopicPicker :tiles="tiles" :busy="busy" :nothing-today="nothingToday" @add="add" />
+      <EasyTopicPicker :tiles="easyDay?.tiles ?? []" :busy="busy" :nothing-today="!easyDay?.musts.length && !easyDay?.suggestions.length" @add="add" />
     </div>
   </div>
 </template>

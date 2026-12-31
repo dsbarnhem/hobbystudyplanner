@@ -12,7 +12,7 @@ const props = defineProps<{
   subject?: string
   examId?: number
   /** Easy home decides itself which tasks go together. Empty ones are left out, and exam topics get its own buttons. */
-  sections?: { key: string; title: string; items: StudyItem[] }[]
+  sections?: { key: string; title: string; note?: string; items: StudyItem[] }[]
   busy?: boolean
 }>()
 const emit = defineEmits<{ notFinished: [] }>()
@@ -49,8 +49,8 @@ const groups = computed(() =>
         allowed: true
       }))
 )
-/** On easy home a topic moves with its own button; it is changed or deleted on Exams. */
-const hasOwnAction = (item: StudyItem) => !!props.sections && (item.kind === 'exam_prep' || item.kind === 'revision')
+/** On easy home only homework is changed or deleted here: the rest has one button, "Not today" or "Skip". */
+const hasOwnAction = (item: StudyItem) => !!props.sections && item.kind !== 'homework'
 const allEmpty = computed(() => groups.value.every((g) => g.items.length === 0))
 const hasPending = computed(() => focusDate.value === today.value && allDayItems.value.some((i) => i.status === 'pending'))
 
@@ -282,7 +282,7 @@ async function submitAdd() {
     <p v-if="!isScoped && allEmpty" class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500 sm:hidden">{{ t('ui.specialDay.nothingPlanned') }}</p>
 
     <!-- Phone: only the groups with something in them; adding goes through the button at the top. -->
-    <div v-for="g in groups" :key="g.key" :class="{ 'opacity-50': !g.allowed, 'max-sm:hidden': !g.items.length }">
+    <div v-for="g in groups" :key="g.key" :class="{ 'opacity-50': !g.allowed, 'max-sm:hidden': !g.items.length, 'border-t border-slate-200 pt-4 first-of-type:border-0 first-of-type:pt-0 dark:border-slate-700': sections }">
       <div class="mb-1 flex items-center justify-between gap-2">
         <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400" :class="{ '!text-sm !normal-case !tracking-normal !text-slate-800 dark:!text-slate-100': sections }">{{ g.title }}</h3>
         <button
@@ -296,6 +296,7 @@ async function submitAdd() {
           +
         </button>
       </div>
+      <p v-if="'note' in g && g.note" class="mb-2 text-sm font-medium text-indigo-700 dark:text-indigo-300">{{ g.note }}</p>
       <p v-if="!g.allowed" class="text-xs italic text-slate-500 dark:text-slate-400">{{ t('ui.checklist.notNeeded') }}</p>
       <p v-else-if="g.items.length === 0" class="text-xs italic text-slate-500 dark:text-slate-400">{{ t('ui.checklist.sectionEmpty') }}</p>
       <TransitionGroup v-if="g.items.length > 0" name="widget" tag="ul" class="relative space-y-2">

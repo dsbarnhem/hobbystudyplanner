@@ -165,7 +165,7 @@
       "untick": "Markeer als niet klaar",
       "doneEarly": "Lekker, nu al klaar! Verplaatst naar vandaag.",
       "notFinished": "Niet af",
-      "didntFinish": "Ik ben niet alles af gekomen",
+      "didntFinish": "Ik heb niet alles af",
       "movedTo": "Verplaatst naar {date}.",
       "movedAll": "{count} taak/taken verplaatst naar {date}.",
       "homeworkStays": "Huiswerk kan niet naar een andere dag. Vink het af of verwijder het."
@@ -637,18 +637,16 @@
     "easy": {
       "today": "vandaag",
       "tomorrow": "morgen",
-      "musts": "Vandaag is de dag",
-      "also": "Zullen we dit ook doen?",
-      "shallWe": "Zullen we dit vandaag doen?",
+      "musts": "Deze maken we vandaag af, dan ben je klaar voor je toets",
+      "suggestions": "Zullen we dit vandaag doen?",
       "notToday": "Niet vandaag",
-      "cantToday": "Dit lukt me vandaag niet",
       "lastTomorrow": "Morgen is de laatste dag hiervoor",
-      "whyTopic": "Toets {day}, geen andere dag meer over.",
-      "whyRevision": "Toets {day}: loop alles nog een keer door.",
-      "stillOpen": "Staat nog open van {day}.",
+      "whyTopic": "Toets: {day}. Er is geen andere dag meer.",
+      "whyRevision": "Toets: {day}. Loop alles nog een keer door.",
+      "stillOpen": "Niet afgekomen op {day}.",
       "pickTitle": "Kies iets anders",
       "nothingToday": "Vandaag niks voor een toets. Alvast vooruit werken?",
-      "noExams": "Geen toetsen op komst. Heb je er een? Zet hem erin, dan help ik je plannen.",
+      "noExams": "Geen toetsen op komst.",
       "toExams": "Toets toevoegen",
       "noTopics": "Nog geen onderwerpen",
       "allDone": "Alles af 🎉",
@@ -661,46 +659,56 @@
       "undone": "Alles staat weer zoals het was.",
       "tryIt": "Oké, ik probeer het",
       "talk": "Praat met Levi",
-      "parentSees": "Je ouders kunnen zien welke onderwerpen niet lukken, zodat ze je kunnen helpen.",
-      "full": "Al vol: {days}.",
+      "parentSees": "Je ouders kunnen dit zien, zodat ze je kunnen helpen.",
       "moreStay": "Dat geldt ook voor nog 1 onderwerp. | Dat geldt ook voor nog {count} onderwerpen.",
       "someMoved": "Ik heb een nieuwe dag voor 1 onderwerp. | Ik heb een nieuwe dag voor {count} onderwerpen.",
-      "alsoMoved": "Om plek te maken gaat {subject} naar {day}. Alles past nog.",
+      "alsoMoved": "{subject} gaat naar {day} om plek te maken.",
       "lastDay": "De laatste goede dag is {day}.",
-      "longDay": "Dat is vandaag zo'n {hours} uur werk, oké?",
+      "longDay": "Dat is vandaag zo'n {hours} uur werk.",
       "homeworkMoved": "Je huiswerk gaat naar {day}.",
       "say": {
         "fits": {
-          "v1": "Tuurlijk! {subject} gaat naar {day}.",
-          "v2": "Geen probleem, {subject} bewaren we voor {day}.",
-          "v3": "Prima, {subject} doen we {day}.",
-          "v4": "Oké, {subject} staat nu op {day}."
+          "v1": "Oké! {subject} gaat naar {day}.",
+          "v2": "Geen probleem. {subject} doen we {day}.",
+          "v3": "Tuurlijk! {subject} staat nu op {day}.",
+          "v4": "Prima! {subject} gaat naar {day}."
         },
         "last_chance": {
-          "v1": "Oké! {subject} gaat naar {day}, maar dat is wel de laatste goede dag. Deal?",
-          "v2": "Prima, {subject} gaat naar {day}. Daarna is er geen plek meer, dus dan doen we het echt.",
-          "v3": "Is goed, {subject} bewaren we voor {day}. Dat is wel de laatste kans, oké?",
-          "v4": "Oké, {subject} staat nu op {day}. Laat die staan, het is de laatste dag die past."
+          "v1": "Oké! {subject} gaat naar {day}. Dat is de laatste dag ervoor.",
+          "v2": "Tuurlijk! {subject} doen we {day}. Dat is de laatste kans.",
+          "v3": "Prima! {subject} gaat naar {day}. Daarna is er geen plek meer.",
+          "v4": "Oké! {subject} staat nu op {day}. Maak het dan af, het is de laatste dag."
         },
         "many": {
-          "v1": "Geen stress. Ik heb een nieuwe dag gevonden voor {count} onderwerpen.",
-          "v2": "Geregeld! {count} onderwerpen hebben een nieuwe dag.",
-          "v3": "Kan gebeuren. {count} onderwerpen staan weer in de planning.",
-          "v4": "Alles gefikst: {count} onderwerpen hebben een nieuwe plek."
+          "v1": "Geregeld! {count} onderwerpen hebben een nieuwe dag.",
+          "v2": "Geen stress. {count} onderwerpen hebben een nieuwe dag.",
+          "v3": "Oké! Ik heb een nieuwe dag voor {count} onderwerpen.",
+          "v4": "Gefikst. {count} onderwerpen hebben een nieuwe dag."
         },
         "add": {
-          "v1": "Lekker, {topic} staat op vandaag!",
-          "v2": "Goeie keuze! {topic} staat op je lijst.",
-          "v3": "We gaan voor {topic} vandaag.",
-          "v4": "{topic} wordt het. Succes!"
+          "v1": "Lekker! {topic} staat op de lijst van vandaag.",
+          "v2": "Goeie keuze! {topic} staat op de lijst van vandaag.",
+          "v3": "Top! {topic} doen we vandaag.",
+          "v4": "Oké! {topic} staat op de lijst van vandaag."
         },
         "no_room": {
-          "v1": "Snap ik. Maar {topic} past nergens anders meer voor de toets ({day}). Zullen we gewoon beginnen en kijken hoe ver je komt? Ik laat het op je lijst staan.",
-          "v2": "Ik zou {topic} graag verplaatsen, maar er is geen plek meer voor de toets ({day}). Tien minuutjes proberen? Het blijft op je lijst.",
-          "v3": "Geen zin, snap ik. Toch is vandaag de enige plek voor {topic} voor de toets ({day}). Klein beginnen? Het blijft op je lijst.",
-          "v4": "Lastig: {topic} kan op geen andere dag meer voor de toets ({day}). Een klein stukje helpt al. Ik laat het op je lijst staan."
+          "v1": "{topic} past niet op een andere dag. Je toets: {day}. Zullen we beginnen met 10 minuten?",
+          "v2": "Ik kan {topic} niet verplaatsen, de andere dagen zitten vol. Je toets: {day}. Probeer 10 minuten?",
+          "v3": "Later is er geen plek voor {topic}. Je toets: {day}. Zullen we klein beginnen?",
+          "v4": "Er is geen andere dag voor {topic}. Je toets: {day}. Ook 10 minuten helpt!"
+        },
+        "swap": {
+          "v1": "Oké! {subject} gaat naar {day}. Dan doen we vandaag {topic}.",
+          "v2": "Geen probleem. {subject} staat nu op {day}. Vandaag doen we {topic}.",
+          "v3": "Prima, we ruilen! Vandaag {topic}, {subject} {day}.",
+          "v4": "Is goed! {subject} gaat naar {day}. {topic} komt vandaag in de plaats."
         }
-      }
+      },
+      "atLeast": "Maak vandaag 1 toetsonderwerp af. Jij kiest welk! | Maak vandaag {count} toetsonderwerpen af. Jij kiest welke!",
+      "vocabSkipped": "Oké! Vandaag geen woordjes.",
+      "vocab": "Even {minutes} minuten woordjes leren: {language}",
+      "homework": "Eerst je huiswerk",
+      "skip": "Overslaan"
     }
   }
 }

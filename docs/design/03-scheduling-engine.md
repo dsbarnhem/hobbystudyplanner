@@ -96,9 +96,11 @@ After tasks are placed, the engine searches for a complete schedule where nothin
 5. **Steps** tried per task: move to a nearby allowed day, swap with a later task, or cascade (push to the next allowed day and push whatever overflows there, up to 12 hops). Keep the cheapest improvement, repeat until nothing improves or 150 rounds.
 6. **Three styles** run with different weights: `balanced`, `least_change` (a move is expensive), `light_days` (overload and uneven days are expensive). Identical results collapse into one.
 
+Next to the solver, `findRoom` looks for the fewest moves that make no day worse, or says there is no way. `propose` offers its plan as one of the options and easy home uses the same search ([08](08-today-suggestions.md) section 5), so the page and Levi agree on what fits.
+
 ### 5.3 Result
 
-At most 3 options (2 to 3 when there are that many different ones; fewer when the rest would be identical or worse), one marked recommended by the engine: the lowest-cost `balanced` result that uses neither `extended` nor `max`, otherwise the cheapest. Every option is measured the same way: one that puts more on a day than it can hold says so (`day_too_full`) and ranks below all options that fit. When Levi calls `propose`, it receives all options and says which it recommends to the student, so the agent decides the recommendation in conversation. The UI card shows the engine's pick. Each option lists the requested changes first, then the knock-on moves, and reports its cost: affected days, extra minutes, tasks moved, whether it uses `extended` or `max`.
+At most 3 options (2 to 3 when there are that many different ones; fewer when the rest would be identical or worse), one marked recommended by the engine: the lowest-cost `balanced` result that uses neither `extended` nor `max`, otherwise the cheapest. Every option is measured the same way: one that puts more on a day than it can hold says so (`day_too_full`) and ranks below all options that fit. Between equally good options, the day the student asked for comes first, then the fewest moves, then the most flexible plan (`tightTopics`: how many exam topics have no other day with room). When Levi calls `propose`, it receives all options and says which it recommends to the student, so the agent decides the recommendation in conversation. The UI card shows the engine's pick. Each option lists the requested changes first, then the knock-on moves, and reports its cost: affected days, extra minutes, tasks moved, whether it uses `extended` or `max`.
 
 ```ts
 interface ProposeResult {
@@ -110,7 +112,7 @@ interface Option {
   id: string
   recommended: boolean
   changes: ProposedChange[]                   // requested, then impacted
-  impact: { affectedDays: IsoDate[]; additionalMinutes: number; moved: number; usesExtended: boolean; usesMax: boolean }
+  impact: { affectedDays: IsoDate[]; additionalMinutes: number; moved: number; usesExtended: boolean; usesMax: boolean; tightTopics: number }
 }
 ```
 

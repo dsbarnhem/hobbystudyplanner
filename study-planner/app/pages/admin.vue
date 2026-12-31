@@ -96,6 +96,7 @@ onMounted(async () => {
           <nav class="flex flex-wrap gap-1" aria-label="Admin pages">
             <NuxtLink v-for="tab in TABS" :key="tab.to" :to="tab.to" class="btn" :class="isActive(tab.to) ? 'btn-primary' : 'btn-soft'">
               {{ tab.label }}
+              <span v-if="tab.count === 'students' && attention?.missed" class="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white" title="Missed topics">⚠ {{ attention.missed }}<span class="sr-only"> missed topics</span></span>
               <span v-if="attention?.[tab.count]" class="rounded-full px-2 py-0.5 text-xs font-bold" :class="tab.count === 'students' ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-700'" :title="`${attention[tab.count]} ${tab.means}`">{{ attention[tab.count] }}<span class="sr-only"> {{ tab.means }}</span></span>
             </NuxtLink>
           </nav>
@@ -104,7 +105,7 @@ onMounted(async () => {
       </header>
       <main class="mx-auto max-w-6xl px-4 py-4">
         <p v-if="error" class="mb-3 text-sm font-medium text-rose-600" role="alert">{{ error }}</p>
-        <NuxtPage />
+        <NuxtPage @attention="count" />
       </main>
     </template>
   </div>

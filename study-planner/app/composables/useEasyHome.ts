@@ -1,17 +1,8 @@
 import type { IsoDate, StudyItem } from '#shared/types/planner'
-import { summarizeChange } from '#shared/utils/change-summary'
 import { daysBetween } from '#shared/utils/dates'
-import { catchUpPlan, easyToday, examTiles, lastDayIsTomorrow, missedTopics, notFinishedPlan } from '#shared/utils/easy-home'
-import { fingerprint, MAX_SCHEDULE_CHANGES } from '#shared/utils/engine'
-import { mustsToday, putOff, type PutOffResult } from '#shared/utils/put-off'
+import { fingerprint } from '#shared/utils/engine'
+import type { HomeAction, HomeDecision, Place } from '#shared/utils/engine-today'
 import { examById } from '#shared/utils/rules'
-import { dayBudgetMinutes, dayLoadMinutes } from '#shared/utils/workload'
-
-interface Place {
-  id: number
-  date: IsoDate
-  status?: 'pending'
-}
 
 /** What Levi says on the page after an action. */
 interface EasyAnswer {
@@ -22,39 +13,33 @@ interface EasyAnswer {
 
 const VARIANTS = 4
 
-/** Easy home (08-today-suggestions.md): what is on it, and what its buttons do. Saves without asking when everything fits. */
+/** Easy home (08-today-suggestions.md): puts what the engine says into words, and passes the buttons on to it. Decides nothing itself. */
 export function useEasyHome() {
   const { t, locale } = useI18n()
   const api = useApi()
-  const { snapshot, today, saveDirect, dispatch, notify, chatLog, assistantOpen } = usePlanner()
+  const { snapshot, easyDay, today, saveDirect, dispatch, notify, chatLog, assistantOpen } = usePlanner()
   const { formatDate } = useUiText()
 
-  /** The plain data: the search reads it so often that Vue's tracking makes it ten times slower. Every save brings a whole new snapshot. */
-  const plan = computed(() => toRaw(snapshot.value))
   const busy = ref(false)
   const answer = ref<EasyAnswer | null>(null)
   /** Where everything was before the last action, and the plan right after it. */
   const undoTo = ref<{ places: Place[]; after: string } | null>(null)
-  const wereMusts = ref(new Set<number>())
 
-  const mustIds = computed(() => (plan.value ? mustsToday(plan.value) : []))
-  const list = computed(() => (plan.value ? easyToday(plan.value, mustIds.value, wereMusts.value) : { homework: [], musts: [], suggestions: [] }))
-  const tiles = computed(() => (plan.value ? examTiles(plan.value) : []))
-  const missed = computed(() => (plan.value ? missedTopics(plan.value, list.value.musts) : []))
-  const lastDayTomorrow = computed(() => new Set(plan.value ? list.value.suggestions.filter((i) => lastDayIsTomorrow(plan.value!, i)).map((i) => i.id) : []))
+  const find = (id: number, items = snapshot.value?.items ?? []) => items.find((i) => i.id === id)
+  const tasks = (ids: number[]) => ids.flatMap((id) => find(id) ?? [])
+  /** The groups of the engine, with their titles. */
+  const sections = computed(() => {
+    const d = easyDay.value
+    if (!d) return []
+    return [
+      { key: 'homework', title: t('ui.easy.homework'), items: tasks(d.homework) },
+      { key: 'musts', title: t('ui.easy.musts'), items: tasks(d.musts.map((m) => m.id)) },
+      { key: 'suggestions', title: t('ui.easy.suggestions'), note: d.atLeast ? t('ui.easy.atLeast', { count: d.atLeast }, d.atLeast) : '', items: tasks(d.suggestions.map((i) => i.id)) },
+      { key: 'vocab', title: t('ui.easy.vocab', { minutes: d.vocab.minutes, language: d.vocab.languages.join(', ') }), items: tasks(d.vocab.ids) }
+    ]
+  })
   /** Gone as soon as anything else in the plan changes. */
-  const canUndo = computed(() => !!undoTo.value && !!plan.value && fingerprint(plan.value) === undoTo.value.after)
-
-  watch(
-    () => list.value.musts.filter((i) => i.status !== 'done').map((i) => i.id),
-    (ids) => {
-      const fresh = ids.filter((id) => !wereMusts.value.has(id))
-      if (!fresh.length) return
-      wereMusts.value = new Set([...wereMusts.value, ...fresh])
-      api.saveHomeChoice({ action: 'must_shown', topicIds: fresh })
-    },
-    { immediate: true }
-  )
+  const canUndo = computed(() => !!undoTo.value && !!snapshot.value && fingerprint(snapshot.value) === undoTo.value.after)
 
   // ----- Words -----
 
@@ -68,146 +53,97 @@ export function useEasyHome() {
   }
 
   const say = (key: string, params: Record<string, string | number> = {}) => t(`ui.easy.say.${key}.v${1 + Math.floor(Math.random() * VARIANTS)}`, params)
-  const joinDays = (days: IsoDate[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(days.map(dayName))
-  const examDay = (i: StudyItem) => dayName(examById(i.examId, plan.value?.exams ?? [])?.examDate ?? today.value)
+  const examDay = (i: StudyItem) => dayName(examById(i.examId, snapshot.value?.exams ?? [])?.examDate ?? today.value)
 
-  /** Why this has to be done today. */
-  function reason(i: StudyItem): string {
-    const why = i.kind === 'revision' ? t('ui.easy.whyRevision', { day: examDay(i) }) : t('ui.easy.whyTopic', { day: examDay(i) })
-    return i.scheduledDate < today.value ? `${t('ui.easy.stillOpen', { day: dayName(i.scheduledDate) })} ${why}` : why
+  /** The line under a topic: why it is for today, or that tomorrow is the last day. */
+  function lineUnder(id: number): string {
+    const must = easyDay.value?.musts.find((m) => m.id === id)
+    const suggestion = easyDay.value?.suggestions.find((i) => i.id === id)
+    const missedOn = must?.missedOn ?? suggestion?.missedOn
+    return [
+      missedOn ? t('ui.easy.stillOpen', { day: dayName(missedOn) }) : '',
+      must ? t(must.revision ? 'ui.easy.whyRevision' : 'ui.easy.whyTopic', { day: dayName(must.examDate) }) : '',
+      suggestion?.lastTomorrow ? t('ui.easy.lastTomorrow') : ''
+    ].filter(Boolean).join(' ')
   }
 
-  function leviOn(topic: StudyItem, fullDays: IsoDate[], more = 0): EasyAnswer {
-    const parts = [say('no_room', { topic: topic.topicOrSection, day: examDay(topic) })]
-    if (fullDays.length && fullDays.length <= 3) parts.push(t('ui.easy.full', { days: joinDays(fullDays) }))
-    if (more) parts.push(t('ui.easy.moreStay', { count: more }, more))
-    return { text: parts.join(' '), stays: topic }
-  }
-
-  /** The answer to "not today" and its bigger brothers. */
-  function answerFor(r: PutOffResult, before: StudyItem[], putOffIds: number[]): EasyAnswer {
-    const find = (id: number) => before.find((i) => i.id === id)!
-    if (r.stays.length) {
-      const levi = leviOn(find(r.stays[0]!), r.fullDays, r.stays.length - 1)
-      const moved = putOffIds.length - r.stays.length
-      return moved ? { ...levi, text: `${t('ui.easy.someMoved', { count: moved }, moved)} ${levi.text}` } : levi
+  /** What the engine decided, in words. */
+  function answerFor(d: HomeDecision, before: StudyItem[]): EasyAnswer {
+    const was = (id: number) => find(id, before)!
+    if (d.stays.length) {
+      const topic = was(d.stays[0]!)
+      const [moved, more] = [d.asked.length - d.stays.length, d.stays.length - 1]
+      return {
+        text: [
+          moved ? t('ui.easy.someMoved', { count: moved }, moved) : '',
+          say('no_room', { topic: topic.topicOrSection, day: examDay(topic) }),
+          more ? t('ui.easy.moreStay', { count: more }, more) : ''
+        ].filter(Boolean).join(' '),
+        stays: topic
+      }
     }
-    const main = r.moves.find((m) => putOffIds.includes(m.itemId))
+    const main = d.places.find((p) => d.asked.includes(p.id))
     if (!main) return { text: '' }
-    const subject = find(main.itemId).subject
-    const others = r.moves.filter((m) => find(m.itemId).subject !== subject && !putOffIds.includes(m.itemId))
-    const texts = [putOffIds.length > 1 ? say('many', { count: putOffIds.length }) : say(r.level === 'last_chance' ? 'last_chance' : 'fits', { subject, day: dayName(main.newDate!) })]
-    if (r.level === 'last_chance' && putOffIds.length > 1) texts.push(t('ui.easy.lastDay', { day: dayName(r.lastDay!) }))
-    if (others.length) texts.push(t('ui.easy.alsoMoved', { subject: find(others[0]!.itemId).subject, day: dayName(others[0]!.newDate!) }))
-    return { text: texts.join(' ') }
+    if (main.status === 'spillover') return { text: t('ui.easy.vocabSkipped') }
+    const { subject } = was(main.id)
+    if (d.instead != null) return { text: say('swap', { subject, day: dayName(main.date), topic: was(d.instead).topicOrSection }) }
+    if (d.asked.length > 1) return { text: [say('many', { count: d.asked.length }), d.lastDay ? t('ui.easy.lastDay', { day: dayName(d.lastDay) }) : ''].filter(Boolean).join(' ') }
+    const moved = say(d.lastDay ? 'last_chance' : 'fits', { subject, day: dayName(main.date) })
+    return { text: [moved, d.alsoMoved ? t('ui.easy.alsoMoved', { subject: was(d.alsoMoved.id).subject, day: dayName(d.alsoMoved.date) }) : ''].filter(Boolean).join(' ') }
   }
 
-  // ----- Saving -----
+  // ----- Buttons -----
 
-  /** All in one go. The server refuses when the plan changed meanwhile, or when a hard rule is broken. */
-  async function savePlaces(places: Place[], direct = false): Promise<boolean> {
-    const s = plan.value
-    if (!s) return false
-    const changes = places.map((p) => {
-      const body = { op: 'update_item' as const, itemId: p.id, patch: { scheduledDate: p.date, ...(p.status ? { status: p.status } : {}) } }
-      return { ...body, summary: summarizeChange(body, s, locale.value === 'nl' ? 'nl' : 'en').slice(0, 300) }
-    })
-    if (!(await saveDirect(() => api.agendaSchedule({ changes, fingerprint: fingerprint(s), ...(direct ? { direct: true } : {}) }), true))) return false
-    dispatch({ type: 'task_changed' })
-    return true
-  }
-
-  /** Moves, and remembers the way back. A topic that was parked or missed has no way back. */
-  async function move(places: Place[]): Promise<boolean> {
-    const before = plan.value!.items
-    if (!(await savePlaces(places.slice(0, MAX_SCHEDULE_CHANGES)))) return false
-    const old = places.map((p) => before.find((i) => i.id === p.id)!)
-    undoTo.value = old.every((i) => i.status === 'pending' && i.scheduledDate >= today.value)
-      ? { places: old.map((i) => ({ id: i.id, date: i.scheduledDate })), after: fingerprint(plan.value!) }
-      : null
-    return true
-  }
-
-  /** One action at a time, so a double tap does nothing. */
-  async function once(work: () => Promise<void>) {
-    if (busy.value || !plan.value) return
+  /** One at a time, so a double tap does nothing. The server lets the engine decide and saves it. */
+  async function press(action: HomeAction, topicIds: number[], words: (d: HomeDecision, before: StudyItem[]) => EasyAnswer | null) {
+    if (busy.value || !snapshot.value) return
     busy.value = true
-    // Let the button show it is busy before the search starts.
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const before = snapshot.value.items
+    let decision: HomeDecision | undefined
     try {
-      await work()
+      if (!(await saveDirect(async () => (decision = await api.homeAction(action, topicIds)), true)) || !decision) return
+      dispatch({ type: 'task_changed' })
+      undoTo.value = decision.undo && { places: decision.undo, after: fingerprint(snapshot.value!) }
+      answer.value = words(decision, before)
     } finally {
       busy.value = false
     }
   }
 
-  // ----- Buttons -----
-
-  const notToday = (item: StudyItem) =>
-    once(async () => {
-      const s = plan.value!
-      const r = putOff(s, [item.id])
-      if (r.moves.length && !(await move(r.moves.map((m) => ({ id: m.itemId, date: m.newDate! }))))) return
-      if (!r.moves.length) undoTo.value = null
-      api.saveHomeChoice({ action: 'not_today', level: r.level, topicIds: [item.id] })
-      answer.value = answerFor(r, s.items, [item.id])
-    })
+  const notToday = (item: StudyItem) => press('not_today', [item.id], answerFor)
+  const catchUp = () => press('catch_up', [], answerFor)
 
   const add = (item: StudyItem) =>
-    once(async () => {
-      if (!(await move([{ id: item.id, date: today.value, ...(item.status === 'spillover' ? { status: 'pending' as const } : {}) }]))) return
-      api.saveHomeChoice({ action: 'add', topicIds: [item.id] })
-      const minutes = dayLoadMinutes(today.value, plan.value!)
-      const long = minutes > dayBudgetMinutes(today.value, plan.value!)
-      const hours = new Intl.NumberFormat(locale.value).format(Math.round(minutes / 30) / 2)
-      answer.value = { text: [say('add', { topic: item.topicOrSection }), ...(long ? [t('ui.easy.longDay', { hours })] : [])].join(' ') }
+    press('add', [item.id], (d) => {
+      const hours = d.longDay && new Intl.NumberFormat(locale.value).format(Math.round(d.longDay / 30) / 2)
+      return { text: [say('add', { topic: item.topicOrSection }), hours ? t('ui.easy.longDay', { hours }) : ''].filter(Boolean).join(' ') }
     })
-
-  function cantToday(item: StudyItem) {
-    if (busy.value || !plan.value) return
-    const { fullDays } = putOff(plan.value, [item.id])
-    undoTo.value = null
-    api.saveHomeChoice({ action: 'cant_today', level: 'no_room', topicIds: [item.id] })
-    answer.value = leviOn(item, fullDays)
-  }
 
   const notFinished = () =>
-    once(async () => {
-      const s = plan.value!
-      const r = notFinishedPlan(s)
-      const ids = s.items.filter((i) => i.scheduledDate === s.today && i.kind === 'exam_prep' && i.status === 'pending').map((i) => i.id)
-      const places = [...r.homeworkMoved, ...r.moves.map((m) => ({ id: m.itemId, date: m.newDate! }))]
-      const tip = r.homeworkStays ? t('ui.checklist.homeworkStays') : ''
-      if (!places.length && !r.stays.length) return notify(tip || t('banner.nothingToMove'))
-      if (places.length && !(await move(places))) return
-      if (!places.length) undoTo.value = null
-      if (ids.length) api.saveHomeChoice({ action: 'not_finished', level: r.level, topicIds: ids })
-      const home = r.homeworkMoved[0] ? t('ui.easy.homeworkMoved', { day: dayName(r.homeworkMoved[0].date) }) : ''
-      const main = answerFor(r, s.items, ids)
-      answer.value = { ...main, text: [home, main.text, tip].filter(Boolean).join(' ') }
+    press('not_finished', [], (d, before) => {
+      const tip = d.homeworkStays ? t('ui.checklist.homeworkStays') : ''
+      if (!d.places.length && !d.stays.length) {
+        notify(tip || t('banner.nothingToMove'))
+        return null
+      }
+      const home = d.homeworkTo ? t('ui.easy.homeworkMoved', { day: dayName(d.homeworkTo) }) : ''
+      const main = answerFor(d, before)
+      return { ...main, text: [home, main.text, tip].filter(Boolean).join(' ') }
     })
 
-  const catchUp = () =>
-    once(async () => {
-      const s = plan.value!
-      const ids = missed.value.map((i) => i.id)
-      const r = catchUpPlan(s, missed.value)
-      const parked = new Set(missed.value.filter((i) => i.status === 'spillover').map((i) => i.id))
-      if (r.moves.length && !(await move(r.moves.map((m) => ({ id: m.itemId, date: m.newDate!, ...(parked.has(m.itemId) ? { status: 'pending' as const } : {}) }))))) return
+  async function undo() {
+    const places = canUndo.value ? undoTo.value?.places : null
+    if (busy.value || !places) return
+    busy.value = true
+    try {
+      if (!(await saveDirect(() => api.homeUndo(places), true))) return
+      dispatch({ type: 'task_changed' })
       undoTo.value = null
-      api.saveHomeChoice({ action: 'catch_up', level: r.level, topicIds: ids })
-      answer.value = answerFor(r, s.items, ids)
-    })
-
-  const undo = () =>
-    once(async () => {
-      if (!canUndo.value) return
-      const { places } = undoTo.value!
-      if (!(await savePlaces(places, true))) return
-      undoTo.value = null
-      api.saveHomeChoice({ action: 'undo', topicIds: places.map((p) => p.id) })
       answer.value = { text: t('ui.easy.undone') }
-    })
+    } finally {
+      busy.value = false
+    }
+  }
 
   function closeAnswer() {
     answer.value = null
@@ -220,5 +156,5 @@ export function useEasyHome() {
     assistantOpen.value = true
   }
 
-  return { list, tiles, missed, lastDayTomorrow, answer, busy, canUndo, reason, dayName, notToday, add, cantToday, notFinished, catchUp, undo, closeAnswer, talkToLevi }
+  return { easyDay, sections, answer, busy, canUndo, lineUnder, notToday, add, notFinished, catchUp, undo, closeAnswer, talkToLevi }
 }
