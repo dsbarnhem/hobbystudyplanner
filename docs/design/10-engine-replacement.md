@@ -1,6 +1,6 @@
 # 10 Replacing the app's engine
 
-Status: steps 1 and 2 are done. The app doesn't use the new engine yet. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
+Status: steps 1 to 3 are done. The app doesn't use the new engine yet. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
 
 ## 1. Goal
 
@@ -72,11 +72,28 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 
 **Done when:** the migrate has run and Eren's tasks are the same as before.
 
-### Step 3: compare on real plans, without saving
+### Step 3: compare on real plans, without saving (done)
 - A script reads Eren's plan, lets both engines plan it and shows them side by side: too full days, extra minutes, mixed days, moved topics.
 - The same with the real January 2027 exam season that is already in the tests.
 
 **Done when:** no hard rule is broken, and you have looked at the new plan for the exam season.
+
+**Result (31 December 2026):** run `npx jiti spikes/engine/compare.ts`. The new engine breaks no hard rule. Homework, revision and vocab are counted for every plan.
+
+| | Eren: now | Eren: keep | Eren: from scratch | Season: now | Season: keep | Season: from scratch |
+|---|---|---|---|---|---|---|
+| Extra minutes | 1000 | 880 | 880 | 250 | 0 | 0 |
+| Topic days over 240 minutes | 4 | 0 | 0 | 0 | 0 | 0 |
+| Topics on a rest day | 5 | 0 | 0 | 0 | 0 | 0 |
+| Days with 2 or more subjects | 7 | 11 | 4 | 2 | 5 | 0 |
+| Same subject on the next day | 6 | 5 | 0 | 2 | 2 | 0 |
+| Topics moved | | 12 | 43 | | 8 | 52 |
+
+- "Keep" moves only what doesn't fit, as after a normal change. "From scratch" chooses every day again.
+- Two or three exams on one day make the day before too long because of the revisions alone (240 to 330 minutes). Both engines have this, and the new one reports it.
+- **Decided: plan again once, then keep.** When a student is switched on, everything is planned from scratch once. After that only what doesn't fit moves. "Keep" on an old, full plan mixes up to four subjects on a day.
+- "From scratch" makes holidays busier (160 instead of 80 minutes on most days) and school days lighter. That follows from grouping a subject as much as possible. Watch it in the trial week.
+- The season is planned from 18 December with a Christmas holiday until 3 January.
 
 ### Step 4: easy home and the admin alert
 - "Finish today", the suggestions, the minimum, Not today, + and Catch up come from the new engine.
@@ -86,6 +103,7 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 - New exam, new topics, another exam date, sports, a day off and catch up go through the new engine inside `propose`.
 - The plan screen shows at most 2 choices: the plan in normal time and, only when that doesn't fit, the plan with longer days. An exception day is always shown as such.
 - A waiting plan also becomes out of date when `no_homework` changes: add it to `fingerprint`. The old engine doesn't use it.
+- The first plan after switching on is made here too, with the same plan screen.
 - Dragging a task by hand still does exactly what the student asks.
 
 **Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren.
@@ -101,7 +119,7 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 2. One week with Eren, including busy days, skipped days and extra sports.
 3. Then one kid, and after a good week the others. **You switch it on, not me.**
 
-A student who is switched on keeps the current plan. Only topics that don't fit any more are moved, and the student sees that once as a plan to say yes to.
+When a student is switched on, the new engine plans all open topics again once (`rebuild`), and the student sees that as a plan to say yes to. Until the yes, the current plan stays. After it, only topics that don't fit any more are moved (`keep`). Homework, finished topics and vocab don't move.
 
 ### Step 8: remove the old engine
 - Delete the switch, `replan.ts`, `slots.ts`, `day-score.ts`, the old parts of the other files, their tests and texts.
