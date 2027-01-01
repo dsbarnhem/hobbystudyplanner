@@ -3,7 +3,7 @@ import type { ProposedChange, ScheduleSnapshot } from '../../shared/types/planne
 import { planSchedule, propose } from '../../shared/utils/engine'
 import { distributeTopics, planWithRevision } from '../../shared/utils/exam-plan'
 import {
-  checkPlacement, effectiveDayType, homeworkWindow, isPublicHoliday, isReservedForOtherExam, vocabDeadline
+  checkPlacement, effectiveDayType, homeworkWindow, isReservedForOtherExam, vocabDeadline
 } from '../../shared/utils/rules'
 import { findFirstFreeDate, listPlacementDays } from '../../shared/utils/slots'
 import { dayBudgetMinutes, dayFreeMinutes, dayLoadMinutes, daySessionMinutes } from '../../shared/utils/workload'
@@ -206,17 +206,14 @@ describe('capacity', () => {
   })
 })
 
-describe('rest days and holidays', () => {
-  it('25/26 December and 1 January are rest days by default; an override wins', () => {
-    expect(isPublicHoliday('2026-12-25')).toBe(true)
-    expect(isPublicHoliday('2027-01-01')).toBe(true)
-    expect(isPublicHoliday('2026-12-24')).toBe(false)
-    expect(effectiveDayType('2026-12-25', [])).toBe('rest')
-    expect(effectiveDayType('2026-12-25', [day('2026-12-25', 'weekend')])).toBe('weekend')
+describe('rest days', () => {
+  it('a holiday is a rest day only when the student marks it', () => {
+    expect(effectiveDayType('2026-12-25', [])).toBe('school')
+    expect(effectiveDayType('2026-12-25', [day('2026-12-25', 'rest')])).toBe('rest')
   })
 
-  it('topics skip a holiday rest day while other days exist', () => {
-    const d = distributeTopics(['A', 'B', 'C', 'D'], { subject: 'Biology', title: 'T', examDate: '2026-12-28' }, snap({ today: '2026-12-23' }))
+  it('topics skip a rest day while other days exist', () => {
+    const d = distributeTopics(['A', 'B', 'C', 'D'], { subject: 'Biology', title: 'T', examDate: '2026-12-28' }, snap({ today: '2026-12-23', overrides: [day('2026-12-25', 'rest'), day('2026-12-26', 'rest')] }))
     expect(d.items.every((i) => i.scheduledDate !== '2026-12-25' && i.scheduledDate !== '2026-12-26')).toBe(true)
   })
 

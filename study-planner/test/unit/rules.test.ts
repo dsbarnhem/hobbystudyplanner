@@ -9,13 +9,13 @@ import { TODAY, exam, item, resetIds, snap } from './helpers'
 beforeEach(resetIds)
 
 describe('day types and sessions', () => {
-  it('uses weekday defaults and public holidays as rest days', () => {
+  it('uses weekday defaults, and a public holiday is not a rest day by itself', () => {
     expect(defaultDayType('2026-12-14')).toBe('school')
     expect(defaultDayType('2026-12-19')).toBe('weekend')
     expect(defaultDayType('2026-12-20')).toBe('weekend')
-    expect(defaultDayType('2026-12-25')).toBe('rest')
-    expect(defaultDayType('2026-12-26')).toBe('rest')
-    expect(defaultDayType('2027-01-01')).toBe('rest')
+    expect(defaultDayType('2026-12-25')).toBe('school')
+    expect(defaultDayType('2026-12-26')).toBe('weekend')
+    expect(defaultDayType('2027-01-01')).toBe('school')
   })
   it('computes day capacity from session minutes (130 school, 170 weekend/extended, 240 max, 0 rest)', () => {
     const s = snap({

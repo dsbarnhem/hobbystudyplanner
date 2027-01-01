@@ -26,7 +26,7 @@ export const APP_ONTOLOGY = {
   ],
   days: [
     `Day sessions (defaults; the student's own settings are in the context): school normal = ${DEFAULTS.schoolSessionMinutes} min, weekend/vacation normal = ${DEFAULTS.weekendSessionMinutes} min, extended (school days near exams) = ${DEFAULTS.extendedSessionMinutes} min, day before exam = ${DEFAULTS.revisionDayMinutes} min, max (last resort) = ${DEFAULTS.maxSessionMinutes} min. Rest days have 0 capacity.`,
-    'Day types: school, weekend, vacation, rest. Public holidays (25 Dec, 26 Dec, 1 Jan) default to rest.'
+    'Day types: school, weekend, vacation, rest. A day is only rest when the student chose that, also on public holidays.'
   ],
   kinds: {
     homework: `(${DEFAULTS.homeworkMinutes} min): added by the student, never created automatically; a day with unfinished homework cannot become a rest day; movable from its school day up to the day before the next school day. Overdue homework auto-parks.`,

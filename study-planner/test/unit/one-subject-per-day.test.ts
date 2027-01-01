@@ -16,9 +16,12 @@ const EXAMS: Array<[string, IsoDate]> = [
   ['French', '2027-01-13'], ['Physics', '2027-01-14'], ['Biology', '2027-01-15']
 ]
 
+/** Marked by the student. */
+const REST_DAYS = ['2026-12-25', '2026-12-26', '2027-01-01']
+
 /** Plans and saves the exams one after another, like the app does (plan -> confirm with its moves). */
 function season(order: Array<[string, IsoDate]>, mode: 'local' | 'fallback' | 'ai', settings?: StudentSettings) {
-  let s: ScheduleSnapshot = snap({ today: '2026-12-17', ...(settings ? { settings } : {}) })
+  let s: ScheduleSnapshot = snap({ today: '2026-12-17', overrides: REST_DAYS.map((date) => ({ date, dayType: 'rest', session: 'normal' })), ...(settings ? { settings } : {}) })
   let id = 1
   order.forEach(([subject, examDate], n) => {
     const names = [1, 2, 3, 4].map((k) => `${subject} chapter ${k}`)
@@ -98,7 +101,7 @@ describe('one subject per day: a whole exam week', () => {
     expect(r.vocabOutsideWindow).toEqual([])
     const s = season([...order], mode)
     const topics = s.items.filter((i) => taskType(i.topicOrSection) === 'topic')
-    expect(topics.filter((i) => ['12-25', '12-26', '01-01'].includes(i.scheduledDate.slice(5)))).toEqual([])
+    expect(topics.filter((i) => REST_DAYS.includes(i.scheduledDate))).toEqual([])
     for (const e of s.exams) {
       const days = topics.filter((i) => i.examId === e.id).map((i) => i.scheduledDate).sort()
       // Two sessions of two topics, spread out (a whole season of 7 exams leaves few pure days, so 4 days is the floor).

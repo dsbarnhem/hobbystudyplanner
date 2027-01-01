@@ -21,7 +21,7 @@ export type TaskKind = 'homework' | 'vocab' | 'exam_prep' | 'revision'
  */
 export type ItemStatus = 'pending' | 'done' | 'spillover'
 
-/** A stored override for one date. Dates without an override use the weekday default (or 'rest' on public holidays). */
+/** A stored override for one date. Dates without an override are a school day or weekend; only the student makes a day 'rest'. */
 export interface CalendarDayOverride {
   date: IsoDate
   dayType: DayType

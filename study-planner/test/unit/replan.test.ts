@@ -169,8 +169,9 @@ describe('findOptions: baseline', () => {
     const items = Array.from({ length: 48 }, (_, n) =>
       prep(`2026-12-${14 + (n % 15)}`, `T${n}`, { examId: (n % 4) + 1, subject: `S${(n % 4) + 1}` })
     )
+    const overrides = ['2026-12-25', '2026-12-26', '2027-01-01'].map((date) => ({ date, dayType: 'rest' as const, session: 'normal' as const }))
     const started = Date.now()
-    findOptions(snap({ exams, items }), [{ dates: [TODAY] }])
+    findOptions(snap({ exams, items, overrides }), [{ dates: [TODAY] }])
     expect(Date.now() - started).toBeLessThan(5000)
   })
 })

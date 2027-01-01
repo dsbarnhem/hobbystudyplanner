@@ -78,7 +78,7 @@ PK (profile_id, date). Stored only when a date differs from the default.
 | extra_minutes | Minutes on top of the normal length (0 to 240), after the student said yes to a longer day. Used by the new engine, and counted by the old one. Ends when the day becomes a rest day or a normal session again. |
 | no_homework | "Skip for today" on the homework card: no homework from this school day, on every device. The new engine then gives its room back. |
 
-Public holidays (25 Dec, 26 Dec, 1 Jan) are `rest` unless the student changes that date.
+Only the student makes a day `rest`. Public holidays are ordinary days until the student marks them.
 
 #### 2.2 Study sessions
 A day has one study session: `normal`, `extended` or `max`. Its length comes from `student.settings`, so only the choice is stored per day. Defaults (rules doc section 3):

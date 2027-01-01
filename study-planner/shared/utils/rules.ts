@@ -18,15 +18,8 @@ import { dayBudgetMinutes, dayFreeMinutes, dayLoadMinutes, isRevisionDay, MAX_IT
 /** How far ahead we look for free days when a task has no deadline. */
 export const SEARCH_HORIZON_DAYS = 60
 
-/** Public holidays (MM-DD) that are rest days unless the student changes that date. */
-const PUBLIC_HOLIDAYS = new Set(['12-25', '12-26', '01-01'])
-
-export function isPublicHoliday(date: IsoDate): boolean {
-  return PUBLIC_HOLIDAYS.has(date.slice(5))
-}
-
+/** Never a rest day by itself, also not on a public holiday: only the student decides that. */
 export function defaultDayType(date: IsoDate): DayType {
-  if (isPublicHoliday(date)) return 'rest'
   const d = weekday(date)
   return d === 0 || d === 6 ? 'weekend' : 'school'
 }

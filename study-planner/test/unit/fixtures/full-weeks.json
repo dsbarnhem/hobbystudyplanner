@@ -101,6 +101,7 @@
     {"date": "2026-12-27", "dayType": "rest", "session": "normal"},
     {"date": "2026-12-28", "dayType": "rest", "session": "normal"},
     {"date": "2026-12-31", "dayType": "school", "session": "normal"},
+    {"date": "2027-01-01", "dayType": "rest", "session": "normal"},
     {"date": "2027-01-03", "dayType": "weekend", "session": "normal"},
     {"date": "2027-01-04", "dayType": "school", "session": "normal"},
     {"date": "2027-01-05", "dayType": "school", "session": "normal"},
