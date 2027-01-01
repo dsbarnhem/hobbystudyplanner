@@ -69,7 +69,7 @@ function improve(cal: Calendar, dates: Dates): Dates {
 
   /** Lower is better, the first difference decides. Null = a rule is broken. */
   const wishes = (): number[] | null => {
-    let extra = 0, crowded = 0, mixed = 0, wish = 0, repeats = 0, evening = 0, subjectDays = 0, uneven = 0
+    let extra = 0, crowded = 0, schoolNight = 0, mixed = 0, wish = 0, repeats = 0, evening = 0, subjectDays = 0, uneven = 0
     for (let d = 0; d < days; d++) {
       if (!load[d]) continue
       if (load[d]! > longest[d]!) return null
@@ -79,6 +79,7 @@ function improve(cal: Calendar, dates: Dates): Dates {
       crowded += Math.max(0, there - cal.numbers.maxSubjects)
       const over = Math.max(0, load[d]! - left[d]!)
       extra += over
+      if (cal.days[d]!.type === 'school') schoolNight += over
       if (cal.days[d]!.revision) evening += over
       mixed += there - 1
       subjectDays += there
@@ -86,10 +87,10 @@ function improve(cal: Calendar, dates: Dates): Dates {
       uneven += ((study - left[d]! + load[d]!) / study) ** 2
     }
     for (let g = 0; g < info.length; g++) for (let d = 0; d < days; d++) if (count[g]![d]) wish += count[g]![d]! * info[g]!.wish[d]!
-    return [extra, crowded, mixed, wish, repeats, evening, subjectDays, Math.round(uneven * 1000)]
+    return [extra, crowded, schoolNight, mixed, wish, repeats, evening, subjectDays, Math.round(uneven * 1000)]
   }
   // Only for walking around: which worse plans may be tried on the way. The best plan is chosen without it.
-  const height = (w: number[]) => w[0]! * 100 + w[1]! * 900 + w[2]! * 300 + w[3]! * 60 + w[4]! * 60 + w[5]! + w[6]! * 10 + w[7]! / 200
+  const height = (w: number[]) => w[0]! * 100 + w[1]! * 900 + w[2]! * 10 + w[3]! * 300 + w[4]! * 60 + w[5]! * 60 + w[6]! + w[7]! * 10 + w[8]! / 200
 
   let state = 1
   const dice = (n: number) => { state = (state * 48271) % 2147483647; return state % n }

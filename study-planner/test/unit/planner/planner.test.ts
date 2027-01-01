@@ -77,6 +77,11 @@ describe('scenarios', () => {
     expect(plan.extraTime.map((e) => e.date)).toEqual([day(5)])
   })
 
+  it('weekend days get longer before a school day, also when that mixes subjects', () => {
+    const plan = calculate(make([['Dutch', 8, 3], ['English', 9, 8]], { today: day(4) }))
+    expect(plan.extraTime.map((e) => [e.date, e.minutes])).toEqual([[day(5), 40], [day(6), 40]])
+  })
+
   it('gives the last safe day', () => {
     const plan = calculate(scenarios[0]!.input)
     expect(plan.topics[0]).toMatchObject({ lastSafeDay: MON, spareDays: 0 })

@@ -269,12 +269,13 @@ Put the topics in order: fewest allowed days, then nearest exam, then study orde
 
 1. Least extra time
 2. No 4th subject on a day
-3. Fewest mixed days
-4. The student's "avoid" and "prefer" wishes
-5. The same subject two days in a row as little as possible
-6. Least extra time on the day before an exam
-7. Topics of one subject on as few days as possible
-8. Days evenly full
+3. Least extra time on school days, so weekend and vacation days get longer first
+4. Fewest mixed days
+5. The student's "avoid" and "prefer" wishes
+6. The same subject two days in a row as little as possible
+7. Least extra time on the day before an exam
+8. Topics of one subject on as few days as possible
+9. Days evenly full
 
 The number of tries is fixed and so are the "dice", so the same situation always gives the same plan. This only happens when a plan is made. After a change, topics keep their day.
 
