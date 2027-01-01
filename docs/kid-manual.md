@@ -47,7 +47,7 @@ The ratings are a judgement from the screens and code, not a test with kids.
 
 | I want to… | Do this | Kid check |
 |---|---|---|
-| Add an exam | **+ Add exam** → subject, date, one topic per line → **Plan exam** → check the plan → **Yes, do this** | ✅ |
+| Add an exam | **+ Add exam** → subject, date, one topic per line → **Plan exam** → check the plan (other exam topics can move too, so each day stays about one subject) → **Yes, do this** | ✅ |
 | See my progress | Click the exam's pill | ✅ |
 | Tick off a topic | Click the exam's pill → click the circle next to the topic. Done before its day? It moves to today; click again to put it back | ✅ |
 | Add one topic | Click the exam's pill → **+ Add topic** → type it (date optional: empty = the planner picks the day) → **Add to plan** → check the plan → **Yes, do this** | ✅ |

@@ -137,7 +137,7 @@ The student chooses which topics. The topics with the highest urgency level come
 
 ## 7. When something changes
 
-**Ticking something off moves nothing.** For everything else, the engine moves as few topics as possible, so the plan feels stable. [new]
+**Ticking something off moves nothing.** A new exam plans everything again (see calculation 7), because fitting exams in one by one scattered the subjects. For everything else, the engine moves as few topics as possible, so the plan feels stable. [new]
 
 When the student says **Not today**, it stops at the first step that works:
 
@@ -401,7 +401,8 @@ The engine does **not** start calculation 4 again for everything. Every topic ke
 | Ticked off | The minimum and the urgency levels again, after **every** topic. Two urgent topics don't always both help. Nothing moves |
 | Not today | The shortest chain, see below |
 | Topic added to today | Today still fits: nothing else moves. Otherwise calculation 4 for one topic that has to leave today |
-| New exam | Calculation 4 for the new topics only. If they don't fit, others may move too, as few as possible |
+| New exam | Calculation 4 for **all** open topics, so subjects stay grouped and in study order. Today's list, topics on a day the engine would not choose and missed topics stay. If this needs more extra time than moving as few topics as possible, the smallest change wins |
+| New topics in an exam that is there | Calculation 4 for the new topics only. If they don't fit, others may move too, as few as possible |
 | Sports, rest day or a lot of homework | Slots of that day again. Topics that no longer fit there go through calculation 4 |
 
 **The shortest chain** does all steps of section 7 in one calculation:

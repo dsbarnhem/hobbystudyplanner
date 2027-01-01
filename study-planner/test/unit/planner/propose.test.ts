@@ -38,6 +38,35 @@ describe('requests', () => {
     expect(after.items.some((i) => i.kind === 'revision' && i.scheduledDate === '2026-12-22')).toBe(true)
   })
 
+  describe('a new exam groups everything again', () => {
+    const dutch = (date: IsoDate, name: string) => item({ kind: 'exam_prep', examId: 2, subject: 'Dutch', scheduledDate: date, topicOrSection: name })
+    const both = [exam({ id: 1, examDate: '2026-12-22' }), exam({ id: 2, subject: 'Dutch', examDate: '2026-12-23' })]
+    /** What is left of adding one exam after another: mixed weekend days, and 2 before 1. */
+    const messy = () => [maths(SAT, { topicOrSection: 'M2' }), dutch(SAT, 'D1'), maths('2026-12-20', { topicOrSection: 'M1' }), dutch('2026-12-20', 'D2')]
+
+    it('one subject a day again, in study order', () => {
+      const s = world({ exams: both, items: messy() })
+      const after = save(ask([newExam('2026-12-24', ['A'])], s).options[0]!, s)
+      const topics = after.items.filter((i) => i.kind === 'exam_prep')
+      for (const day of Map.groupBy(topics, (i) => i.scheduledDate).values()) expect(new Set(day.map((i) => i.subject)).size).toBe(1)
+      for (const own of Map.groupBy(topics, (i) => i.examId).values()) expect(own.map((i) => i.scheduledDate)).toEqual(own.map((i) => i.scheduledDate).sort())
+    })
+
+    it('but today and a topic on a rest day stay, and so does everything missed', () => {
+      const [today, rest, missed] = [maths(MON), maths(WED), maths('2026-12-10')]
+      const s = world({ exams: both, items: [today, rest, missed, ...messy()], overrides: [dayOverride({ date: WED, dayType: 'rest' })] })
+      const after = save(ask([newExam('2026-12-24', ['A'])], s).options[0]!, s)
+      expect([today, rest, missed].map((i) => dayOf(after, i))).toEqual([MON, WED, '2026-12-10'])
+    })
+
+    it('a day off still only moves what was on that day', () => {
+      const items = messy()
+      const s = world({ exams: both, items })
+      const after = save(ask([{ op: 'set_day', startDate: SAT, endDate: SAT, dayType: 'rest' }], s).options[0]!, s)
+      expect(items.slice(2).map((i) => dayOf(after, i))).toEqual(['2026-12-20', '2026-12-20'])
+    })
+  })
+
   it('new topics leave the days of the old ones alone', () => {
     const kept = maths(WED, { topicOrSection: 'Old' })
     const s = world({ items: [kept] })

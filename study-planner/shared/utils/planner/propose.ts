@@ -8,15 +8,15 @@ import { daySessionMinutes, isVocabSession } from '../workload'
 import { saved } from './day'
 import { brokenRules, fromSnapshot, isTopic } from './from-snapshot'
 import { calculate } from './index'
-import type { Input, Plan } from './types'
+import { compare, type Input, type Plan } from './types'
 
 // A plan request, answered by the planner (docs/design/10-engine-replacement.md step 5): a new exam, sports, a day off,
 // catching up, or everything again. At most two options: the plan in normal study time and, only when not everything
 // fits in that, the plan with longer days. Nothing is saved here.
 
 type Option = Omit<AgendaOption, 'id' | 'recommended'>
-/** `parked`: topics without a day. `full`: a day holds more than its study time. */
-interface Candidate { option: Option; parked: number; full: boolean }
+/** `parked`: topics without a day. `full`: a day holds more than its study time. `extra`: minutes the days get longer. */
+interface Candidate { option: Option; parked: number; full: boolean; extra: number }
 type Answer = { ok: true; options: Candidate[]; asked: boolean } | { ok: false; error: ChangeError; index: number; soft: boolean }
 
 /** How often the plan is made again without a day that turned out to break a rule. */
@@ -77,7 +77,11 @@ function apply(changes: ProposedChange[], snapshot: ScheduleSnapshot, ctx: Propo
   return { after, onDay, free, ids }
 }
 
-function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext): Answer {
+/**
+ * `regroup`: choose the day of every later topic again, for a new exam. Fitting one exam after another around the topics
+ * that are there scatters the subjects and breaks the study order. What is on today's list or was put somewhere by hand stays.
+ */
+function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext, regroup = false): Answer {
   const asked = apply(changes, snapshot, ctx)
   if ('error' in asked) return { ok: false, soft: false, ...asked }
   const { onDay, free, ids } = asked
@@ -94,10 +98,11 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
 
   const before = saved(withParams(snapshot, params))
   const rebuild = !!params.rebuild
+  const mode = rebuild || regroup ? 'rebuild' : 'keep'
   const was = new Map(snapshot.items.map((i) => [i.id, i]))
   const noDay = (i: StudyItem, s: ScheduleSnapshot) => i.status === 'spillover' || i.scheduledDate < s.today || i.scheduledDate >= (examById(i.examId, s.exams)?.examDate ?? '')
   /** Stays where it is, also on a day the planner would not choose. */
-  const fixed = (i: StudyItem) => onDay.has(i.id) || (!rebuild && before.byHand.has(i.id) && !free.has(i.id) && !noDay(i, base) && was.get(i.id)?.scheduledDate === i.scheduledDate)
+  const fixed = (i: StudyItem) => onDay.has(i.id) || (!rebuild && (before.byHand.has(i.id) || (regroup && i.scheduledDate === base.today)) && !free.has(i.id) && !noDay(i, base) && was.get(i.id)?.scheduledDate === i.scheduledDate)
   /** Missed before, and nobody asks about it now. "Catch me up" is for those. */
   const leftAlone = (i: StudyItem) => !rebuild && !free.has(i.id) && noDay(i, base) && was.has(i.id) && noDay(was.get(i.id)!, snapshot)
   const topics = base.items.filter((i) => i.status !== 'done' && isStudyTopic(i, base))
@@ -107,7 +112,7 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
   const input: Input = { ...start, busy: { ...start.busy }, longerDays: { ...start.longerDays }, topics: start.topics.filter((t) => !out.has(t.id)) }
   for (const i of topics) if (fixed(i) && i.status === 'pending') input.busy![i.scheduledDate] = (input.busy![i.scheduledDate] ?? 0) + i.estMinutes
   // The saved plan stands: a day that is too long already may stay that long.
-  if (!rebuild) before.cal.days.forEach((d, n) => { if (before.over[n]) input.longerDays![d.date] = (input.longerDays![d.date] ?? 0) + before.over[n]! })
+  if (!rebuild) before.cal.days.forEach((d, n) => { if (before.over[n] && (!regroup || n === 0)) input.longerDays![d.date] = (input.longerDays![d.date] ?? 0) + before.over[n]! })
 
   const never = new Map<number, Set<IsoDate>>()
   const forbid = (id: number, date: IsoDate) => never.set(id, (never.get(id) ?? new Set()).add(date))
@@ -134,16 +139,16 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
   }
 
   function inNormalTime(i: Input) {
-    const plan = calculate(i, rebuild ? 'rebuild' : 'keep')
+    const plan = calculate(i, mode)
     return { plan, dates: Object.fromEntries(plan.topics.map((t) => [t.id, t.date])) as Record<number, IsoDate | null>, minutes: new Map<IsoDate, number>() }
   }
 
   /** Minutes: the new length of every day that gets longer. */
   function withLongerDays(i: Input) {
-    const first = calculate(i, rebuild ? 'rebuild' : 'keep')
+    const first = calculate(i, mode)
     // What was put on a day by name may be too much for it, before any topic of the planner.
     const short = first.overfull.filter((o) => !isTooFullAlready(o.date))
-    const plan = short.length ? calculate({ ...i, longerDays: { ...i.longerDays, ...Object.fromEntries(short.map((o) => [o.date, (i.longerDays?.[o.date] ?? 0) + roomFor(first, o)])) } }, rebuild ? 'rebuild' : 'keep') : first
+    const plan = short.length ? calculate({ ...i, longerDays: { ...i.longerDays, ...Object.fromEntries(short.map((o) => [o.date, (i.longerDays?.[o.date] ?? 0) + roomFor(first, o)])) } }, mode) : first
     const minutes = new Map(short.filter((o) => roomFor(first, o)).map((o) => [o.date, plan.days.find((d) => d.date === o.date)!.study]))
     for (const e of plan.extraTime) minutes.set(e.date, e.total)
     return { plan, dates: plan.withExtraTime, minutes }
@@ -231,7 +236,7 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
       warnings,
       impact: { ...done.option.impact, ...(longer.length ? { longerDays: longer.map(([date]) => date) } : {}), ...(exceptions.length ? { exceptionDays: exceptions.map(([date]) => date) } : {}) }
     }
-    return { option, parked: lost.length + moves.filter((m) => !m.to && !isVocabSession(was.get(m.itemId) ?? item.get(m.itemId)!)).length, full: warnings.some((w) => w.code === 'day_too_full') }
+    return { option, parked: lost.length + moves.filter((m) => !m.to && !isVocabSession(was.get(m.itemId) ?? item.get(m.itemId)!)).length, full: warnings.some((w) => w.code === 'day_too_full'), extra: longer.reduce((sum, [date, m]) => sum + m - daySessionMinutes(date, base), 0) }
   }
 
   const normal = solve(false)
@@ -243,6 +248,18 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
     if (longer && !('error' in longer) && longer.option.impact.longerDays && (!normal || longer.parked < normal.parked || (longer.parked === normal.parked && normal.full && !longer.full))) options.unshift(longer)
   }
   return { ok: true, options, asked: [...onDay].some((id) => { const i = base.items.find((x) => x.id === id); return !!i && isStudyTopic(i, base) }) }
+}
+
+/** A new exam: everything grouped again, unless moving as little as possible needs less extra time or leaves fewer topics out. */
+function firstAnswer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext): Answer {
+  const least = answer(changes, snapshot, params, ctx)
+  if (params.rebuild || !changes.some((c) => c.op === 'add_exam')) return least
+  const grouped = answer(changes, snapshot, params, ctx, true)
+  if (!grouped.ok || !least.ok) return grouped.ok ? grouped : least
+  const cost = ({ options: [best] }: { options: Candidate[] }) => best
+    ? [best.parked, Number(best.full), best.option.impact.exceptionDays?.length ?? 0, best.extra]
+    : [Infinity]
+  return compare(cost(grouped), cost(least)) <= 0 ? grouped : least
 }
 
 function noDayLeft(i: StudyItem): AgendaWarning {
@@ -266,7 +283,7 @@ export function proposeWithPlanner(changes: ProposedChange[], snapshot: Schedule
   const blocked = (status: 'invalid' | 'blocked', error: ChangeError, index?: number): ProposeResult =>
     ({ status: 'BLOCKED', assessment: { status, error, ...(index === undefined ? {} : { index }) }, options: [], blocked: { reason: { key: `error.${error}` } } })
 
-  const first = answer(changes, snapshot, params, ctx)
+  const first = firstAnswer(changes, snapshot, params, ctx)
   if (!first.ok && !first.soft) return blocked('invalid', first.error, first.index)
   let options = first.ok ? first.options : []
   const good = (c: Candidate | undefined) => !!c && !c.parked && !c.full
