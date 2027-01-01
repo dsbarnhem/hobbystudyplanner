@@ -56,3 +56,8 @@ The other two messages, after the fixes, once: 10 requests, $0.024 (2 of the 10 
 - "Weet ik niet, kies jij de rest maar": good. Did not choose, gave one suggestion as a question, proposed nothing.
 - "Past alles nu dan?": honest "Nee", but "bijna" and "een paar" while 17 were left. The number is only in the tool result of the turn before; the context still counts from the saved plan (22).
 - Both answers say chapter 11 is "al weggelaten" while the card is still open. The guard only knows "ik heb", not "we hebben", and may not block it after a real save.
+
+Last check, prompt 2026-12-31.2, once: 6 requests, $0.017. Message 1 was replayed from a script again.
+
+- "Hoofdstuk 12 van Frans mag ook weg": good. Kept the 5 earlier picks, said "nog 14", asked one question, no early "weggehaald". Left "Grammar: Chapter 12 grammar" in the plan without saying so.
+- "Past alles nu dan?": good. "Nog niet helemaal! Er moeten er nog 14 weg zonder langere dagen."

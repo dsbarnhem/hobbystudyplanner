@@ -731,7 +731,11 @@
       "vocabSkipped": "OK! No vocab today.",
       "vocab": "Let's do {minutes} minutes of vocab: {language}",
       "homework": "First, your homework",
-      "skip": "Skip"
+      "skip": "Skip",
+      "tooMuch": "This is too much for one day, and that's okay.",
+      "tooMuchAsk": "Shall we choose what to leave out?",
+      "tooMuchStart": "Start with the first one and see how far you get.",
+      "tooMuchLevi": "Choose with Levi"
     }
   }
 }

@@ -4,9 +4,11 @@ import { applyMoves, byUrgency, isOpenTopic, type DayEngine } from './day-engine
 import { oldDayEngine } from './day-engine-old'
 import { overdueExamPrep } from './home'
 import { unfinishedToday } from './move-day'
+import { calculate } from './planner'
 import { newDayEngine } from './planner/day'
+import { fromSnapshot } from './planner/from-snapshot'
 import { examById } from './rules'
-import { dayLoadMinutes, isVocabSession } from './workload'
+import { dayLoadMinutes, daySessionMinutes, isVocabSession } from './workload'
 
 // The day side of the engine (03-scheduling-engine.md, 08-today-suggestions.md): what has to be done today, what may wait,
 // and what every button on easy home does. A page only shows what comes out of here.
@@ -163,10 +165,24 @@ export interface EasyDay {
   musts: { id: number; revision: boolean; examDate: IsoDate; missedOn: IsoDate | null }[]
   suggestions: { id: number; lastTomorrow: boolean; missedOn: IsoDate | null }[]
   atLeast: number
+  /** What has to be done today is more than fits in today's study time, and there are topics to leave out. New engine only. */
+  tooMuch: boolean
   vocab: { ids: number[]; minutes: number; languages: string[] }
   /** How many topics "Catch me up" can give a new day. */
   missed: number
   tiles: ExamTile[]
+}
+
+/** Counts what is done already too: that time is gone. Of the suggestions the student may pick the shortest. */
+function isTooMuch(s: ScheduleSnapshot, plan: DayPlan): boolean {
+  if (!s.newEngine) return false
+  const minutes = (ids: readonly number[]) => s.items.filter((i) => ids.includes(i.id)).map((i) => i.estMinutes)
+  const done = s.items.filter((i) => i.status === 'done' && i.scheduledDate === s.today && (i.kind === 'exam_prep' || i.kind === 'revision') && !isVocabSession(i)).map((i) => i.estMinutes)
+  const least = minutes(plan.suggestions).sort((a, b) => a - b).slice(0, plan.atLeast)
+  const open = [...minutes(plan.musts), ...least]
+  if (!open.length || [...open, ...done].reduce((a, b) => a + b, 0) <= daySessionMinutes(s.today, s)) return false
+  // Only revision left, for example: nothing to leave out. The same question as `leaveOut` in plan-fit.ts.
+  return calculate(fromSnapshot(s), 'keep').topics.some((t) => !t.date)
 }
 
 /** `shownToday`: what was a must earlier today, so a finished one keeps its place. */
@@ -187,6 +203,7 @@ export function easyDay(s: ScheduleSnapshot, shownToday: ReadonlySet<number> = n
     }),
     suggestions: [...plan.suggestions, ...finished.filter((i) => !wasMust(i)).map((i) => i.id)].map((id) => ({ id, lastTomorrow: plan.lastTomorrow.includes(id), missedOn: missedOn(id) })),
     atLeast: plan.atLeast,
+    tooMuch: isTooMuch(s, plan),
     vocab: { ids: vocab.map((i) => i.id), minutes: vocab.reduce((sum, i) => sum + i.estMinutes, 0), languages: [...new Set(vocab.map((i) => i.subject))] },
     missed: plan.missed.length,
     tiles: examTiles(s, new Set([...plan.musts, ...plan.suggestions]))

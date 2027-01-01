@@ -731,7 +731,11 @@
       "vocabSkipped": "Oké! Vandaag geen woordjes.",
       "vocab": "Even {minutes} minuten woordjes leren: {language}",
       "homework": "Eerst je huiswerk",
-      "skip": "Overslaan"
+      "skip": "Overslaan",
+      "tooMuch": "Dit is te veel voor één dag, en dat is niet erg.",
+      "tooMuchAsk": "Zullen we kiezen wat we weglaten?",
+      "tooMuchStart": "Begin met de eerste en kijk hoe ver je komt.",
+      "tooMuchLevi": "Kies met Levi"
     }
   }
 }

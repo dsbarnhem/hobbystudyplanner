@@ -36,6 +36,29 @@ describe('homework is kept free', () => {
   })
 })
 
+describe('too much for one day', () => {
+  const tooMuch = (p: Partial<ScheduleSnapshot>) => easyDay(plan(p)).tooMuch
+  // Maths on Wednesday: only Monday is left, because Tuesday is for the revision.
+  const soon = [exam({ examDate: WED })]
+
+  it('only when more has to be done than today has room for', () => {
+    expect(tooMuch({ exams: soon, items: [maths(MON)] })).toBe(false)
+    const many = Array.from({ length: 5 }, () => maths(MON))
+    expect(tooMuch({ exams: soon, items: many })).toBe(true)
+    expect(easyDay(plan({ exams: soon, items: many, newEngine: false })).tooMuch).toBe(false)
+  })
+
+  it('goes away when the student leaves enough out', () => {
+    const many = Array.from({ length: 5 }, () => maths(MON))
+    expect(tooMuch({ exams: soon, items: many.slice(0, 1) })).toBe(false)
+  })
+
+  it('not when it is only revision: there is nothing to leave out', () => {
+    const exams = [1, 2, 3].map((id) => exam({ id, subject: `S${id}`, examDate: TUE }))
+    expect(tooMuch({ exams, items: exams.map((e) => item({ kind: 'revision', examId: e.id, subject: e.subject, scheduledDate: MON, estMinutes: 80 })) })).toBe(false)
+  })
+})
+
 describe('today', () => {
   it('+ never takes something else off today', () => {
     const [one, two] = [maths(MON), history(SAT)]

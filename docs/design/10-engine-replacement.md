@@ -125,7 +125,7 @@ How it works:
 
 **Done when:** a test shows that Levi, easy home and the plan screen give the same answer for every scenario. Then the switch goes on for Eren. The test is in `test/unit/planner/propose.test.ts`: 60 made up plans.
 
-### Step 6: Levi and admin (done, paid tests with Levi still to do)
+### Step 6: Levi and admin (done)
 - Levi gets the urgency level, last safe day and minimum as facts, so he can explain and never calculates himself. His skills `agenda` and `app-help` are updated.
 - After a no to a longer day, Levi helps choose which topics to leave out.
 - Admin shows levels 2 and 3 as a quiet early warning, the exception days of this month, and the exams that don't fit.
@@ -136,10 +136,11 @@ How it works:
 - **Leaving out** means the topic is removed from the plan, after the student picked it and said yes. Only parking it would bring it back in "Catch me up" every day. The student can add it again.
 - **The button** "No longer days? Choose with Levi" on the plan screen puts Levi's question in the chat. AI only runs when the student answers. Levi's steps are in `leave-out.md` of the skill `agenda`.
 - **Until the student says yes** (`server/agent/leave-out.ts`): the app sends the picked topics along with every chat message. Levi then gets the number that still doesn't fit after those picks, earlier picks stay on the card when the student picks more, and "already left out" is rewritten. One card holds 20 changes. With more, the student first says yes to the open card.
+- **On easy home**: when more has to be done today than fits, for example after a lost day, the engine says so (`tooMuch` in `easyDay`). The page shows "This is too much for one day, and that's okay" with a button to choose with Levi.
 - **On the dashboard** (`AdminFit.vue`), a red block for exams that don't fit stays as long as they don't fit. It has no **Seen** button, and needs no table.
 
 ### Step 7: try it out
-1. Eren: the complete check in the browser, on phone and laptop, in English and Dutch.
+1. (Done 31 December 2026, with a simulated three weeks.) Eren: the complete check in the browser, on phone and laptop, in English and Dutch.
 2. One week with Eren, including busy days, skipped days and extra sports.
 3. Then one kid, and after a good week the others. **You switch it on, not me.**
 

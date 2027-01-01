@@ -4,7 +4,8 @@ import type { AgendaOption } from '#shared/utils/engine'
 
 // The options of the open proposal (04-components.md), the same for a change by the student and one by Levi.
 const { t } = useI18n()
-const { today, activeProposal, answerProposal, dismissProposal, agentEnabled, assistantOpen, chatLog } = usePlanner()
+const { today, activeProposal, answerProposal, dismissProposal, agentEnabled } = usePlanner()
+const { chooseWithLevi } = useLeaveOut()
 const { lineText, warningTexts, shownChanges } = useAgendaText()
 const levi = useLeviExplain()
 
@@ -32,13 +33,6 @@ const explained = (idx: number) => Boolean(byHand.value && (levi.loading.value |
 
 /** Not everything fits in normal time, and longer days are not a must: Levi helps to choose what to leave out. */
 const canLeaveOut = computed(() => agentEnabled.value && sortedOptions.value.some((o) => o.impact?.longerDays?.length || o.warnings.some((w) => w.code === 'doesnt_fit')))
-
-/** Opens the chat with his question in it. AI only runs when the student answers. */
-function chooseWithLevi() {
-  const text = t('ui.assistant.plan.leaveOutAsk')
-  if (chatLog.value.at(-1)?.text !== text) chatLog.value.push({ role: 'assistant', text })
-  assistantOpen.value = true
-}
 
 const SHORT_LINES = 2
 /** What every option does (usually the request itself): shown once above the options, not on each card. */

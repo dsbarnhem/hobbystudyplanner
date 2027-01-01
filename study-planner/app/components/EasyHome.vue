@@ -6,6 +6,7 @@ const { t } = useI18n()
 const router = useRouter()
 const { home, today, agentEnabled, openTaskBook } = usePlanner()
 const { tt } = useUiText()
+const { chooseWithLevi } = useLeaveOut()
 const { easyDay, sections, answer, busy, canUndo, lineUnder, notToday, add, notFinished, catchUp, undo, closeAnswer, talkToLevi } = useEasyHome()
 
 // Other days live in the calendar. Only Levi opens one from here.
@@ -39,6 +40,10 @@ watch(answer, async (a) => {
     <div v-if="easyDay?.missed" class="flex flex-wrap items-center gap-3 rounded-3xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">
       <p class="flex-1 text-sm font-medium sm:text-base">{{ t('banner.behind', { count: easyDay.missed }) }}</p>
       <button class="btn btn-soft !min-h-11" type="button" :disabled="busy" @click="catchUp">{{ t('ui.surface.catchUp') }}</button>
+    </div>
+    <div v-else-if="easyDay?.tooMuch" class="flex flex-wrap items-center gap-3 rounded-3xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">
+      <p class="flex-1 basis-52 text-sm font-medium sm:text-base">{{ t('ui.easy.tooMuch') }} {{ agentEnabled ? t('ui.easy.tooMuchAsk') : t('ui.easy.tooMuchStart') }}</p>
+      <button v-if="agentEnabled" class="btn btn-soft !min-h-11" type="button" @click="chooseWithLevi">💬 {{ t('ui.easy.tooMuchLevi') }}</button>
     </div>
     <p v-else-if="banner && !answer" class="rounded-3xl bg-indigo-50 p-4 text-sm font-medium text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-100 dark:ring-indigo-800" role="status">{{ banner }}</p>
 
