@@ -245,14 +245,11 @@ const options = computed(() => ({
   // Too small to drag on a phone: the day below has a button to move a task.
   editable: !picking.value && !showsDots.value,
   ...(fcView.value === 'dayGridWeek' ? { dayHeaderFormat: { weekday: 'short' as const, day: 'numeric' as const } } : {}),
-  ...(isSmall.value
-    ? { moreLinkContent: (arg: { num: number }) => `+${arg.num}` }
-    : {}),
   eventOrder: 'order,title',
   eventBackgroundColor: 'transparent',
   eventBorderColor: 'transparent',
-  // With a fixed height, show as many tasks as fit in the day.
-  dayMaxEvents: showsDots.value ? false : fillsHeight.value ? true : 3,
+  // Every task is on screen, never behind "+2 more": a busy week gets higher, and the month scrolls.
+  dayMaxEvents: false,
   eventDurationEditable: false,
   dayCellClassNames: dayCellClassNames.value,
   dateClick: (info: DateClickArg) => {

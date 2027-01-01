@@ -85,14 +85,15 @@ mark.hl-blue, .hl-blue { @apply rounded bg-sky-200 px-0.5 text-inherit dark:bg-s
 .fc .fc-day-today .day-num { @apply rounded-lg bg-indigo-600 px-1.5 text-white; }
 .fc .fc-col-header-cell { background: #f8fafc; }
 .fc .fc-col-header-cell-cushion { @apply py-2 text-sm font-semibold text-slate-600; }
-.fc .fc-daygrid-more-link { @apply px-1 text-xs font-bold; }
+/* The month scrolls under the weekday names. They keep the same width, without a small scrollbar of their own. */
+.cal-fill .fc-scrollgrid-section-header .fc-scroller[style*="scroll"] { overflow: hidden !important; scrollbar-gutter: stable; }
 /* Calendar page, this month: weeks that are over shrink, so this week and later get the room. */
 @media (min-width: 1024px) {
   .cal-fill .fc-daygrid-body tbody:has(.fc-day-today) tr:not(:has(.fc-day-today, .fc-day-future)) { height: 3.5rem; }
 }
 /* A week has room for the whole topic. */
 .fc-dayGridWeek-view .task-chip-topic { @apply whitespace-normal break-words; }
-/* Gaps between tasks. Padding, not margin: FullCalendar counts it when it works out what fits. */
+/* Gaps between tasks. */
 .fc .fc-daygrid-event { padding-bottom: 2px; }
 .fc .fc-dayGridWeek-view .fc-daygrid-event { padding-bottom: 10px; }
 .fc-dayGridWeek-view .task-chip { @apply py-2 leading-snug; }
@@ -109,9 +110,6 @@ mark.hl-blue, .hl-blue { @apply rounded bg-sky-200 px-0.5 text-inherit dark:bg-s
 .cal-dots .fc-daygrid-day { cursor: pointer; }
 .cal-dots .fc-daygrid-event { pointer-events: none; }
 .cal-dots .fc .fc-daygrid-day .fc-daygrid-day-events { min-height: 1.25rem; margin-bottom: 0; }
-.fc .fc-popover { @apply z-20 overflow-hidden rounded-2xl border-slate-200 bg-white shadow-xl dark:border-slate-600 dark:bg-slate-800; }
-/* The "+2 more" popup lists tasks; the day number and badges are already in the calendar. */
-.fc .fc-more-popover-misc { display: none; }
 .fc .fc-daygrid-day.day-off { background: #f8fafc; }
 .fc .fc-daygrid-day.day-vacation { background: rgb(245 158 11 / 0.16); }
 .fc .fc-daygrid-day.is-exam { box-shadow: inset 0 0 0 2px rgb(244 63 94 / 0.7); }
