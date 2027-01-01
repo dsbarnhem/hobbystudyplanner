@@ -38,6 +38,24 @@ describe('requests', () => {
     expect(after.items.some((i) => i.kind === 'revision' && i.scheduledDate === '2026-12-22')).toBe(true)
   })
 
+  it('topics are saved and planned in the order they were typed, exam after exam', () => {
+    const names = ['Chapter 3', '4.1', '4.2', '4.4', '5.1', '5.2', '5.3']
+    let s = world({ exams: [] })
+    let id = 100
+    for (const [n, subject] of ['History', 'Physics', 'French'].entries()) {
+      const change = { op: 'add_exam', exam: { subject, title: 'Ch', examDate: `2027-01-1${n}`, topics: names } }
+      const after = save(ask([change], s).options[0]!, s)
+      // The database numbers new rows in the order they are saved.
+      const examId = (old: number | null) => (old !== null && old < 0 ? 50 + n : old)
+      s = { ...after, exams: after.exams.map((e) => ({ ...e, id: examId(e.id)! })), items: after.items.map((i) => ({ ...i, id: i.id < 0 ? id++ : i.id, examId: examId(i.examId) })) }
+      for (const own of Map.groupBy(s.items.filter((i) => i.kind === 'exam_prep'), (i) => i.examId).values()) {
+        const byId = [...own].sort((a, b) => a.id - b.id)
+        expect(byId.map((i) => i.topicOrSection)).toEqual(names)
+        expect(byId.map((i) => i.scheduledDate)).toEqual(byId.map((i) => i.scheduledDate).sort())
+      }
+    }
+  })
+
   describe('a new exam groups everything again', () => {
     const dutch = (date: IsoDate, name: string) => item({ kind: 'exam_prep', examId: 2, subject: 'Dutch', scheduledDate: date, topicOrSection: name })
     const both = [exam({ id: 1, examDate: '2026-12-22' }), exam({ id: 2, subject: 'Dutch', examDate: '2026-12-23' })]

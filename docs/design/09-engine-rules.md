@@ -1,14 +1,14 @@
 # 09 Engine rules in plain English
 
-Status: FOR REVIEW, 31 December 2026. This is what the engine decides, in words. The technical side is in [03-scheduling-engine.md](03-scheduling-engine.md).
+Status: in use for students with the `new_engine` switch, for now only Eren. Updated 1 January 2027. This is what the engine decides, in words. The technical side is in [03-scheduling-engine.md](03-scheduling-engine.md).
 
 **One engine.** Levi, every page and the admin alert ask the same engine and get the same answer. A page only shows it.
 
-**In code:** all calculations are in `study-planner/shared/utils/planner/`. The app doesn't use it yet. Section 14 says how to run it.
+**In code:** all calculations are in `study-planner/shared/utils/planner/`. The app uses it for students with the switch ([10-engine-replacement.md](10-engine-replacement.md)). Section 14 says how to run it without the app.
 
 **Two different answers.** The engine works out what *has* to be done today, and what is *planned* for today. Planned work is never shown as if it has to be done.
 
-Marks: **[now]** works like this today, **[built]** written but not committed, **[new]** a proposal, nothing built.
+Marks: **[now]** works like this in both engines, **[built]** and **[new]** only in the new engine.
 
 ## 1. The four activities
 
@@ -132,7 +132,7 @@ The student chooses which topics. The topics with the highest urgency level come
 3. **Not the same subject two days in a row** when it can be avoided, because that gets boring. Subjects take turns. It is a wish: just before an exam there may be no other way. [new]
    - **Between equal days:** the day that stays the least full.
 4. **Longer days come last,** with as little extra time as possible. See section 8. [new]
-5. Study order: 1.1 before 1.2. A strong wish, and the student may break it by choosing a topic. [now]
+5. Study order: 1.1 before 1.2. It is the order in which the student typed the topics, and they are saved in that order. A strong wish, and the student may break it by choosing a topic. [now]
 6. If the search runs out of steps, the engine keeps the best plan it has. It never says "it doesn't fit" because of that. [new]
 
 ## 7. When something changes
@@ -152,7 +152,7 @@ Real homework that takes more time than the reserve can make a day too full. The
 
 1. **Extended time = study time + extra minutes needed.** Never above 240 minutes a day, minus sports. A rest day is never extended.
    - **The total extra time of the whole plan is as small as possible.**
-   - Equal? Then the day with the longest study time gets it first, so weekend and vacation before school days. The day before an exam comes last.
+   - Equal? Then the day with the longest study time gets it first, so weekend and vacation before school days. A school day that was made longer before still counts as a school day. The day before an exam comes last.
    - The engine works this out by itself. The longer day is only saved after the student says yes.
 2. **The rare exception: up to 320 minutes on a day.** [new]
    - Only when the plan doesn't fit with 240 minutes a day.
@@ -173,7 +173,7 @@ The higher one wins:
 2. No day over its study time, unless the student agrees
 3. The student's own "never" rules
 4. Every topic gets a day before its exam
-5. As little extended time as possible
+5. As little extended time as possible, and on weekend and vacation days before school days
 6. As few different subjects per day as possible
 7. Not the same subject two days in a row
 8. Study order
@@ -394,7 +394,7 @@ What happens next:
 
 ### Calculation 7: when something changes
 
-The engine does **not** start calculation 4 again for everything. Every topic keeps its day, and only what has to move is calculated:
+The engine does **not** start calculation 4 again for everything. Every topic keeps its day, and only what has to move is calculated. A new exam is the exception:
 
 | Change | What is calculated |
 |---|---|
@@ -459,6 +459,7 @@ Run it in `study-planner/`. It saves nothing, and uses no database and no AI.
 | All scenarios, one line each | `npx jiti spikes/engine/run.ts` |
 | One scenario, day by day | `npx jiti spikes/engine/run.ts worked-example` |
 | Students with different habits, day by day | `npx jiti spikes/engine/run.ts simulate` |
+| Ten exams added one by one, in three orders, as the app saves them | `npx jiti spikes/engine/add-exams.ts --days` |
 | The test suite | `npx vitest run test/unit/planner` |
 | A/B test with engine B, about 1 minute, needs Python with scipy | `npx jiti spikes/engine/ab.ts` |
 | New engine against the one the app uses now, 10 seconds | `npx jiti spikes/engine/ab.ts app` |
@@ -473,6 +474,8 @@ New situations go in `test/unit/planner/scenarios.ts`, with the answer that is e
 - **Open: extra time that isn't enough.** When a plan doesn't fit even with 240 minutes a day, the engine still suggests longer days to save as many topics as possible.
 
 ### A/B test with an exact solver
+
+Measured before weekend days got priority for longer days (goal 3 in 16.4, 1 January 2027). Since then the engine mixes subjects a little more often when days get longer.
 
 Engine A is ours. Engine B is the model of the "DAPDS" article: least extra time, then least mixing, then fewest subjects that come back the next day. Both got the same room and allowed days. 71 situations had a complete plan from both.
 
@@ -585,14 +588,15 @@ This is sections 1 to 11 as one algorithm, written the same way as section 15.
 | Topics that don't fit are reported, never silently dropped | Hard |
 | As little extra time as possible | Goal 1 |
 | No 4th subject on a day | Goal 2 |
-| As few subjects per day as possible | Goal 3 |
-| The student's "avoid" and "prefer" wishes | Goal 4 |
-| Not the same subject two days in a row | Goal 5 |
-| No extra time on the evening before an exam | Goal 6 |
-| Topics of one subject together on few days | Goal 7 |
-| Days evenly full | Goal 8 |
+| As little extra time on school days as possible | Goal 3 |
+| As few subjects per day as possible | Goal 4 |
+| The student's "avoid" and "prefer" wishes | Goal 5 |
+| Not the same subject two days in a row | Goal 6 |
+| No extra time on the evening before an exam | Goal 7 |
+| Topics of one subject together on few days | Goal 8 |
+| Days evenly full | Goal 9 |
 | Topics of one exam in study order | Always, by handing out the days in order |
-| After a change, move as few topics as possible | Always |
+| After a change, move as few topics as possible | Always, except for a new exam |
 
 ### 16.2 Input
 
@@ -647,12 +651,13 @@ First: as many topics as possible get a day. Then, without weights:
 ```text
 1. minimise  sum of e[d]
 2. minimise  sum of max(0, n[d] - 3)
-3. minimise  sum of max(0, n[d] - 1)
-4. minimise  topics on "avoid" days - topics on "prefer" days
-5. minimise  number of times subject s is on day d and on day d + 1
-6. minimise  sum of e[d] on days before an exam
-7. minimise  sum of n[d]
-8. minimise  sum of (planned minutes / study time) squared, over days with topics
+3. minimise  sum of e[d] on school days
+4. minimise  sum of max(0, n[d] - 1)
+5. minimise  topics on "avoid" days - topics on "prefer" days
+6. minimise  number of times subject s is on day d and on day d + 1
+7. minimise  sum of e[d] on days before an exam
+8. minimise  sum of n[d]
+9. minimise  sum of (planned minutes / study time) squared, over days with topics
 ```
 
 ### 16.5 Pseudocode
@@ -732,6 +737,7 @@ FUNCTION least_extra_time():
         take the cheapest day that gives one more topic a place
         equal price: not the day before an exam, then the longest study time, then the earliest day
         make that day longer by its price
+    # "longest study time" = without longer days agreed to before, here and for exception days
     RETURN extra minutes per day
 ```
 
@@ -806,7 +812,12 @@ FUNCTION urgency(topic):
 **When something changes**
 
 ```text
-FUNCTION change(plan):
+FUNCTION new_exam(plan):
+    grouped  = make_plan for all open topics; today's list, topics put somewhere by hand and missed topics stay
+    smallest = change(plan)
+    RETURN grouped, unless smallest leaves fewer topics without a day or needs less extra time
+
+FUNCTION change(plan):                            # everything else
     every topic keeps its day, if that is still allowed and there is room
     FOR EACH topic without a day: shortest_chain(topic)
 

@@ -243,7 +243,9 @@ const withDays = (topics: string[], days: TopicDays, snapshot: ScheduleSnapshot)
 function revisionWithDays(topics: string[], days: TopicDays, exam: { subject: string; title: string; examDate: IsoDate }, snapshot: ScheduleSnapshot, locale: string): { items: DraftStudyItem[] } {
   // The planner adds these itself, see planWithRevision.
   const own = topics.filter((name) => !isRevisionName(name) && !(isLanguageSubject(exam.subject) && isVocabPracticeName(name)))
-  return { items: addRevisionTask(withDays(own, days, snapshot), exam, snapshot, locale) }
+  // Saved in the order they were typed: that is the study order from then on. The revision comes last.
+  const place = (i: DraftStudyItem) => { const n = own.indexOf(i.topicOrSection); return n < 0 ? own.length : n }
+  return { items: addRevisionTask(withDays(own, days, snapshot), exam, snapshot, locale).sort((a, b) => place(a) - place(b)) }
 }
 
 export type PlanChangeResult =

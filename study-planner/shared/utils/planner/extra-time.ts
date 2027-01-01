@@ -1,9 +1,12 @@
 import { pack } from './fit'
 import { place } from './place'
 import { studyMinutes } from './room'
-import { compare, roomPerDay, slotsIn, type Calendar } from './types'
+import { compare, roomPerDay, slotsIn, type Calendar, type Day } from './types'
 
 // Calculation 5: longer days, only when it doesn't fit.
+
+/** Study time without longer days the student agreed to before: a school day that got longer is still a school day. */
+const ownTime = (cal: Calendar, day: Day) => day.study - (cal.input.longerDays?.[day.date] ?? 0)
 
 /** Extra minutes per day, as few as possible. `missing` = topics without a place in normal time. */
 export function extraTime(cal: Calendar, missing: number): number[] {
@@ -16,7 +19,7 @@ export function extraTime(cal: Calendar, missing: number): number[] {
         return [1, 2, 3].flatMap((n) => {
           const minutes = (slotsIn(free, cal.numbers) + n) * cal.numbers.topic - free
           const real = minutes + extra[d]! + Math.max(0, day.left)
-          return real <= day.leftLongest ? [{ d, minutes, key: [minutes, day.revision ? 1 : 0, -day.study, d] }] : []
+          return real <= day.leftLongest ? [{ d, minutes, key: [minutes, day.revision ? 1 : 0, -ownTime(cal, day), d] }] : []
         })
       }).sort((a, b) => compare(a.key, b.key))
       const hit = options.find((o) => {
@@ -55,7 +58,7 @@ export function withExceptions(cal: Calendar): Calendar | null {
     const best = cal.days.flatMap((day, d) => {
       if (!extra[d] || chosen.includes(d) || (used.get(month(day.date)) ?? 0) >= cal.numbers.exceptionsPerMonth) return []
       const left = missing([...chosen, d])
-      return left < now ? [{ d, left, key: [left, day.revision ? 1 : 0, -day.study, d] }] : []
+      return left < now ? [{ d, left, key: [left, day.revision ? 1 : 0, -ownTime(cal, day), d] }] : []
     }).sort((a, b) => compare(a.key, b.key))[0]
     if (!best) return null
     chosen.push(best.d)

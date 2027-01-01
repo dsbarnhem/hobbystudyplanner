@@ -82,6 +82,13 @@ describe('scenarios', () => {
     expect(plan.extraTime.map((e) => [e.date, e.minutes])).toEqual([[day(5), 40], [day(6), 40]])
   })
 
+  it('a school day that was made longer before still comes after the weekend', () => {
+    // Friday was made as long as Saturday and Sunday are. The next longer day, and the exception, are in the weekend.
+    const longer = { [day(4)]: 40 }
+    expect(calculate({ ...make([['Biology', 8, 11]], { today: day(4) }), longerDays: longer }).extraTime.map((e) => e.date)).toEqual([day(5)])
+    expect(calculate({ ...make([['Biology', 8, 15]], { today: day(4) }), longerDays: longer }).exceptions).not.toContain(day(4))
+  })
+
   it('gives the last safe day', () => {
     const plan = calculate(scenarios[0]!.input)
     expect(plan.topics[0]).toMatchObject({ lastSafeDay: MON, spareDays: 0 })

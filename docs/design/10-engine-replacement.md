@@ -1,6 +1,6 @@
 # 10 Replacing the app's engine
 
-Status: steps 1 to 3 are done. The app doesn't use the new engine yet. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
+Status: steps 1 to 6 are done, step 7 (trying it out) has started. The app uses the new engine for students with the switch, for now only Eren. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
 
 ## 1. Goal
 
@@ -118,7 +118,7 @@ Tests and scenarios are in `test/unit/planner/`. "No homework today" came with s
 How it works:
 - `propose` hands the request to `shared/utils/planner/propose.ts` for a student on the new engine. What both engines share is in `plan-options.ts`.
 - **Who picks the day:** the engine. A request without a day (catch up, "I didn't finish", a new topic) carries `anyDay` with the wishes (from, until, not on, most per day). A new exam or a new list of topics comes back with `days`, so what is saved is what was shown.
-- **What moves:** only what doesn't fit any more. Missed topics stay as they are until the student wants to catch up. A day that was already too long may stay that long.
+- **What moves:** only what doesn't fit any more. A new exam plans all open topics again, because adding exams one by one scattered the subjects. Today's list stays, and so does a topic on a day the engine would not choose, such as a rest day. A topic dragged to an ordinary day can move: the app doesn't remember who put it there. Missed topics stay as they are until the student wants to catch up. A day that was already too long may stay that long.
 - **Longer days** are saved as extra minutes on that day.
 - **The first plan** waits behind the "See the plan" bar. `new_engine` holds `true` for the student until the yes, and `"planned"` after it. Turning the switch off and on asks again.
 - A new exam never gets a plan with topics left out. When it doesn't fit, not even with longer days, the student is told there is no room.
@@ -144,7 +144,7 @@ How it works:
 2. One week with Eren, including busy days, skipped days and extra sports.
 3. Then one kid, and after a good week the others. **You switch it on, not me.**
 
-When a student is switched on, the new engine plans all open topics again once (`rebuild`), and the student sees that as a plan to say yes to. Until the yes, the current plan stays. After it, only topics that don't fit any more are moved (`keep`). Homework, finished topics and vocab don't move.
+When a student is switched on, the new engine plans all open topics again once (`rebuild`), and the student sees that as a plan to say yes to. Until the yes, the current plan stays. After it, only topics that don't fit any more are moved (`keep`), except when an exam is added (step 5). Homework, finished topics and vocab don't move.
 
 ### Step 8: remove the old engine
 - Delete the switch, `replan.ts`, `slots.ts`, `day-score.ts`, the old parts of the other files, their tests and texts.

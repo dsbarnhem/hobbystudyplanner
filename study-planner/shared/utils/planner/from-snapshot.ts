@@ -14,6 +14,9 @@ export function isTopic(i: StudyItem, s: ScheduleSnapshot): boolean {
   return i.kind === 'exam_prep' && !isVocabSession(i) && !!examById(i.examId, s.exams)
 }
 
+/** The order the student typed them in. Topics that are not saved yet count down: -1, -2, ... */
+const inStudyOrder = (a: StudyItem, b: StudyItem) => Number(a.id < 0) - Number(b.id < 0) || Math.abs(a.id) - Math.abs(b.id)
+
 /** Look for a limit up to this far above the longest day. */
 const SEARCH_ABOVE = 80
 
@@ -23,7 +26,7 @@ const add = (to: Record<IsoDate, number>, date: IsoDate, minutes: number) => { t
 export function fromSnapshot(s: ScheduleSnapshot): Input {
   const settings = resolveSettings(s.settings)
   const last = s.exams.map((e) => e.examDate).reduce((a, b) => (a > b ? a : b), s.today)
-  const topics = s.items.filter((i) => isTopic(i, s)).sort((a, b) => a.id - b.id)
+  const topics = s.items.filter((i) => isTopic(i, s)).sort(inStudyOrder)
   const counted = s.items.filter((i) => i.status !== 'spillover')
 
   const dayTypes: Input['dayTypes'] = {}
