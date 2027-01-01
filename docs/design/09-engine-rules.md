@@ -116,7 +116,7 @@ The student chooses which topics. The topics with the highest urgency level come
 
 | Situation | The student sees |
 |---|---|
-| Topics that can only be done today | "Let's finish these today, so you're ready for your exam" |
+| Topics that can only be done today | "We should finish these today, so you're ready for your exam" |
 | Minimum is 2 | "Finish 2 exam topics today. You choose which!" |
 | Minimum is 0 | "Let's do these today", with **Not today** |
 

@@ -1,6 +1,6 @@
 # 10 Replacing the app's engine
 
-Status: steps 1 to 6 are done, step 7 (trying it out) has started. The app uses the new engine for students with the switch, for now only Eren. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
+Status: steps 1 to 6 are done, step 7 (trying it out) has started. The app uses the new engine for students with the switch. On 1 January 2027 the user decided to switch it on for all students, together with easy home, without waiting for the trial weeks. The rules are in [09-engine-rules.md](09-engine-rules.md), the new engine is in `study-planner/shared/utils/planner/`.
 
 ## 1. Goal
 
@@ -10,7 +10,7 @@ One engine decides everything: Levi, easy home, the normal home, Calendar, Exams
 
 - **A switch per student** (`new_engine` in `app_config`, off by default). It works for both home pages, so it is separate from the easy home switch.
 - **Both engines exist only during the change.** A student is always completely on one of them. That avoids the old problem, where the page and Levi gave different answers.
-- **Only Eren** is switched on until step 7. The kids' profiles are not touched.
+- **Only Eren** was switched on until step 7. Since 1 January 2027 all students are.
 - **Going back is one click.** Tasks stay in the same tables, so the old engine can continue with the plan. It also has to respect the extra minutes from step 2.
 - Every step is its own commit, with green tests, and the app works after each one.
 
@@ -142,7 +142,7 @@ How it works:
 ### Step 7: try it out
 1. (Done 31 December 2026, with a simulated three weeks.) Eren: the complete check in the browser, on phone and laptop, in English and Dutch.
 2. One week with Eren, including busy days, skipped days and extra sports.
-3. Then one kid, and after a good week the others. **You switch it on, not me.**
+3. (Changed 1 January 2027: on for all students at once, as the user asked.) Then one kid, and after a good week the others.
 
 When a student is switched on, the new engine plans all open topics again once (`rebuild`), and the student sees that as a plan to say yes to. Until the yes, the current plan stays. After it, only topics that don't fit any more are moved (`keep`), except when an exam is added (step 5). Homework, finished topics and vocab don't move.
 

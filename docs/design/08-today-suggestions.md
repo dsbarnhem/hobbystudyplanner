@@ -37,7 +37,7 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
  First, your homework                     Pick something else
  ( ) English: page 42            [✕]      [ Maths    in 3 days   2 topics left ]
  --------------------------------         [ Biology  in 9 days   4 topics left ]
- Let's finish these today, so                 Cells            Next up   +
+ We should finish these today, so                 Cells            Next up   +
  you're ready for your exam                   Photosynthesis             +
  ( ) Percentages   Maths                      Food chains                +
      Exam: Friday                         [ History  in 14 days  2 topics left ]
@@ -58,7 +58,7 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
 | Group | Title (en / nl) | What is in it |
 |---|---|---|
 | Homework | "First, your homework" / "Eerst je huiswerk" | All homework of today |
-| Musts | "Let's finish these today, so you're ready for your exam" / "Deze maken we vandaag af, dan ben je klaar voor je toets" | Exam topics that fit on no other day (section 5), the revision on the day before a test, and **musts from earlier days that are not done yet, first in the group** |
+| Musts | "We should finish these today, so you're ready for your exam" / "Laten we deze vandaag echt afmaken, dan ben je klaar voor je toets" | Exam topics that fit on no other day (section 5), the revision on the day before a test, and **musts from earlier days that are not done yet, first in the group** |
 | Suggestions | "Let's do these today" / "Zullen we dit vandaag doen?" | All other exam topics of today, the least flexible first. When they can't all be skipped, one line says how many to finish. Missed topics are not counted: they have "Catch me up" |
 | Vocab | "Let's do 10 minutes of vocab: French" / "Even 10 minuten woordjes leren: Frans" | The daily vocab. Never counted with the exam topics |
 
