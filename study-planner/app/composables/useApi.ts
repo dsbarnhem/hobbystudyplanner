@@ -14,7 +14,7 @@ import type {
 import type { NoteDiscussion, SocialOverview } from '#shared/types/social'
 import type { ProposeParams, ProposeResult } from '#shared/utils/engine'
 import type { NoteBlock, NoteDraft } from '#shared/utils/notes'
-import type { EasyDay, HomeAction, HomeDecision, Place } from '#shared/utils/engine-today'
+import type { EasyDay, HomeAction, HomeDecision, HomeUndo } from '#shared/utils/engine-today'
 import type { UiContext } from '#shared/utils/ui-context'
 import type { OpenTarget } from '#shared/utils/open-target'
 import { localIsoDate } from '#shared/utils/dates'
@@ -272,7 +272,7 @@ export function useApi() {
         language?: string | null
         examId?: number | null
       }
-    ) => mutate<{ item: StudyItem; dayCompleted: boolean }>('PATCH', `/api/tasks/${id}`, b),
+    ) => mutate<{ item: StudyItem; dayCompleted: boolean; /** Ticked off before its day, and the rest is planned again: the way back. */ replanned: HomeUndo | null }>('PATCH', `/api/tasks/${id}`, b),
     deleteTask: (id: number) => call<{ deletedId: number }>('DELETE', `/api/tasks/${id}`),
 
     createTasks: (tasks: { date: IsoDate; subject: string; kind: TaskKind; language?: string | null; topicOrSection: string; examId?: number | null; description?: string; notes?: string }[]) =>
@@ -315,7 +315,7 @@ export function useApi() {
 
     /** A button on easy home: the engine decides and it is saved. */
     homeAction: (action: HomeAction, topicIds: number[] = []) => mutate<HomeDecision>('POST', '/api/home/action', { action, topicIds }),
-    homeUndo: (places: Place[]) => mutate<null>('POST', '/api/home/undo', { places }),
+    homeUndo: (undo: HomeUndo) => mutate<null>('POST', '/api/home/undo', { ...undo }),
 
     /** The route may not exist yet (404). Callers handle ApiError with status 404. */
     copilot: (message: string, history: { role: 'user' | 'assistant'; text: string }[]) =>

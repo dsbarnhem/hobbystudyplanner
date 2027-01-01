@@ -36,12 +36,12 @@ The ratings are a judgement from the screens and code, not a test with kids.
 | Mark a vacation | **🏖 Vacation days** → first day → last day → **🏖 Vacation** → check the plan → **Yes, do this** | ✅ |
 | Take days off studying | Same, then **😴 No studying** | ✅ |
 | Undo that | Same, then **🏫 Back to normal** | ✅ |
-| Change one day | Click the day → **🏖 Vacation** or **😴 No studying** on the right (or **🏫 Back to normal**) | ✅ |
+| Change one day | Click the day → **🏖 Vacation** or **😴 No studying** on the right (or **🏫 Back to normal**, which also lets you study on a holiday such as 1 January) | ✅ |
 | See one week | **Week** at the top (back with **Month**). Not on a phone: there it is a month of coloured bars, tap a day for its tasks | ✅ |
 | See my homework | Click the day: homework is in the list on the right, not in the calendar | ✅ |
 | See which language I practise | The small badge next to the day number (EN, NL, FR, SP, CH). ✓ = done | ✅ |
 | Move a task | Drag it to another day. Vocab badges don't drag. Phone and tablet: tap the day → **📅** next to the task → date → **Save** | ✅ |
-| See a day's tasks | Click the day → its tasks show on the right; click one to open its book | ✅ |
+| See a day's tasks | They are all in the calendar (scroll down in a busy month). Or click the day → its tasks show on the right; click one to open its book | ✅ |
 
 ## Exams
 
@@ -49,7 +49,7 @@ The ratings are a judgement from the screens and code, not a test with kids.
 |---|---|---|
 | Add an exam | **+ Add exam** → subject, date, one topic per line → **Plan exam** → check the plan (other exam topics can move too, so each day stays about one subject) → **Yes, do this** | ✅ |
 | See my progress | Click the exam's pill | ✅ |
-| Tick off a topic | Click the exam's pill → click the circle next to the topic. Done before its day? It moves to today; click again to put it back | ✅ |
+| Tick off a topic | Click the exam's pill → click the circle next to the topic. Done before its day? It moves to today and the rest of your plan is updated; click again to put it back | ✅ |
 | Add one topic | Click the exam's pill → **+ Add topic** → type it (date optional: empty = the planner picks the day) → **Add to plan** → check the plan → **Yes, do this** | ✅ |
 | Write notes for a topic | Click the exam's pill → click the topic → write on the page → **💾 Save** | ✅ |
 | Move a topic to another day | Click the topic → **✎** → date → **Save** | ✅ |

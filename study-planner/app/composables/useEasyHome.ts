@@ -1,7 +1,7 @@
 import type { IsoDate, StudyItem } from '#shared/types/planner'
 import { daysBetween } from '#shared/utils/dates'
 import { fingerprint } from '#shared/utils/engine'
-import type { HomeAction, HomeDecision, Place } from '#shared/utils/engine-today'
+import type { HomeAction, HomeDecision, HomeUndo } from '#shared/utils/engine-today'
 import { examById } from '#shared/utils/rules'
 
 /** What Levi says on the page after an action. */
@@ -23,7 +23,7 @@ export function useEasyHome() {
   const busy = ref(false)
   const answer = ref<EasyAnswer | null>(null)
   /** Where everything was before the last action, and the plan right after it. */
-  const undoTo = ref<{ places: Place[]; after: string } | null>(null)
+  const undoTo = ref<{ back: HomeUndo; after: string } | null>(null)
 
   const find = (id: number, items = snapshot.value?.items ?? []) => items.find((i) => i.id === id)
   const tasks = (ids: number[]) => ids.flatMap((id) => find(id) ?? [])
@@ -103,7 +103,7 @@ export function useEasyHome() {
     try {
       if (!(await saveDirect(async () => (decision = await api.homeAction(action, topicIds)), true)) || !decision) return
       dispatch({ type: 'task_changed' })
-      undoTo.value = decision.undo && { places: decision.undo, after: fingerprint(snapshot.value!) }
+      undoTo.value = decision.undo && { back: { places: decision.undo, days: decision.ahead?.undoDays ?? [] }, after: fingerprint(snapshot.value!) }
       answer.value = words(decision, before)
     } finally {
       busy.value = false
@@ -116,7 +116,8 @@ export function useEasyHome() {
   const add = (item: StudyItem) =>
     press('add', [item.id], (d) => {
       const hours = d.longDay && new Intl.NumberFormat(locale.value).format(Math.round(d.longDay / 30) / 2)
-      return { text: [say('add', { topic: item.topicOrSection }), hours ? t('ui.easy.longDay', { hours }) : ''].filter(Boolean).join(' ') }
+      const rest = d.ahead ? t('ui.easy.replanned') : ''
+      return { text: [say('add', { topic: item.topicOrSection }), rest, hours ? t('ui.easy.longDay', { hours }) : ''].filter(Boolean).join(' ') }
     })
 
   const notFinished = () =>
@@ -132,11 +133,11 @@ export function useEasyHome() {
     })
 
   async function undo() {
-    const places = canUndo.value ? undoTo.value?.places : null
-    if (busy.value || !places) return
+    const back = canUndo.value ? undoTo.value?.back : null
+    if (busy.value || !back) return
     busy.value = true
     try {
-      if (!(await saveDirect(() => api.homeUndo(places), true))) return
+      if (!(await saveDirect(() => api.homeUndo(back), true))) return
       dispatch({ type: 'task_changed' })
       undoTo.value = null
       answer.value = { text: t('ui.easy.undone') }

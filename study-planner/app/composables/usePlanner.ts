@@ -67,7 +67,7 @@ const openBooks: ((draft: NoteDraft) => Promise<boolean>)[] = []
 export function usePlanner() {
   const api = useApi()
   const resetAll = usePlannerReset()
-  const { rememberTick, untickPatch } = useEarlyDone()
+  const { rememberTick, rememberPlan, untick } = useEarlyDone()
   const router = useRouter()
   const { t, setLocale } = useI18n()
   const { errorText, formatDate } = useUiText()
@@ -588,12 +588,14 @@ export function usePlanner() {
 
   /** Tick / untick. Returns what happened so the widget can celebrate. */
   async function toggleDone(item: StudyItem): Promise<'done' | 'undone' | 'day_completed' | null> {
-    const patch = item.status === 'done' ? untickPatch(item, snapshot.value) : { status: 'done' as const }
+    const { patch, undo } = item.status === 'done' ? untick(item, snapshot.value) : { patch: { status: 'done' as const }, undo: null }
     const res = await run(() => api.patchItem(item.id, patch), item.scheduledDate)
     if (!res) return null
-    if (rememberTick(item, res.item)) notify(t('ui.checklist.doneEarly'))
+    if (rememberTick(item, res.item)) notify(t(res.replanned ? 'ui.checklist.doneEarlyReplanned' : 'ui.checklist.doneEarly'))
+    if (undo) await run(() => api.homeUndo(undo))
     if (res.item.status === 'done') clearMadeProgress(item.id)
     await reload()
+    if (res.replanned && snapshot.value) rememberPlan(item.id, res.replanned, snapshot.value)
     if (res.dayCompleted) {
       dispatch({ type: 'day_completed' })
       return 'day_completed'
@@ -764,7 +766,7 @@ export function usePlanner() {
     return setDayTypeRange(date, date, dayType)
   }
 
-  /** Marks a range of days. 'normal' puts every day back to what it is without changes (school day, weekend, public holiday). */
+  /** Marks a range of days. 'normal' puts every day back to what it is without changes (school day or weekend). */
   async function setDayTypeRange(startDate: IsoDate, endDate: IsoDate, dayType: DayType | 'normal'): Promise<boolean> {
     const runs: { from: IsoDate; to: IsoDate; type: DayType }[] = []
     for (const date of dateRange(startDate, endDate)) {

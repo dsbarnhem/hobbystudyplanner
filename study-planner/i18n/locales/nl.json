@@ -172,6 +172,7 @@
       "tick": "Markeer als klaar",
       "untick": "Markeer als niet klaar",
       "doneEarly": "Lekker, nu al klaar! Verplaatst naar vandaag.",
+      "doneEarlyReplanned": "Lekker, nu al klaar! De rest van je planning is aangepast.",
       "notFinished": "Niet af",
       "didntFinish": "Ik heb niet alles af",
       "movedTo": "Verplaatst naar {date}.",
@@ -687,6 +688,7 @@
       "someMoved": "Ik heb een nieuwe dag voor 1 onderwerp. | Ik heb een nieuwe dag voor {count} onderwerpen.",
       "alsoMoved": "{subject} gaat naar {day} om plek te maken.",
       "lastDay": "De laatste goede dag is {day}.",
+      "replanned": "De rest van je planning is aangepast.",
       "longDay": "Dat is vandaag zo'n {hours} uur werk.",
       "homeworkMoved": "Je huiswerk gaat naar {day}.",
       "say": {

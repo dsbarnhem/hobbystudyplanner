@@ -80,12 +80,13 @@ Laptop: today's list on the left, "Pick something else" on the right, where Comi
 
 | Action | Engine | Student sees |
 |---|---|---|
-| **+** on a topic | Moves it to today. This only frees room on other days, so nothing else has to move | "Nice, Cells is on today!" + Undo |
+| **+** on a topic | Moves it to today. When it came from a later day, everything after today is planned again (new engine, see below) | "Nice, Cells is on today! The rest of your plan is updated." + Undo |
 | **Not today** (suggestion) | Finds another day and shuffles other topics only if needed (section 5) | One of the four answers below |
 | **Skip** (vocab) | Parked for today; the next session comes by itself | "OK! No vocab today." + Undo |
 | **I didn't finish everything** | Same check, for all open topics of today. What fits moves, what doesn't stays on the list | Same answers |
 | **Catch me up** | Same check, for all overdue topics. What fits moves, what doesn't stays on the list | Same answers |
 
+- **Getting ahead is the mirror of "I didn't finish everything"** (`replanAhead` in `planner/ahead.ts`). Picking a topic of a later day, or ticking one off early anywhere, leaves a gap, so the days after today are planned again without a plan screen. Today and topics put somewhere by hand stay. Extra minutes of later days are chosen again. Nobody is asked, so the new plan is only used when every topic keeps a day and there is no more extra time or exception days in total than before; otherwise only the picked topic moves. Extra time that is not needed any more stays available, so a picked topic that isn't done can go back to a later day. Undo, or unticking, also puts the plan back as long as nothing else changed.
 - `+` never removes anything from today. If today goes over its study time, Levi says so once ("That's about 2 hours, OK?") and doesn't block it.
 - Homework that can't move keeps its message: mark it done or remove it.
 

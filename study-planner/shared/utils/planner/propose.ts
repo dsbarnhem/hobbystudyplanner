@@ -77,11 +77,14 @@ function apply(changes: ProposedChange[], snapshot: ScheduleSnapshot, ctx: Propo
   return { after, onDay, free, ids }
 }
 
+/** `new_exam`: also today may get more. `ahead`: today stays exactly as it is. */
+type Regroup = false | 'new_exam' | 'ahead'
+
 /**
- * `regroup`: choose the day of every later topic again, for a new exam. Fitting one exam after another around the topics
+ * `regroup`: choose the day of every later topic again, for a new exam or a student who is ahead. Fitting one exam after another around the topics
  * that are there scatters the subjects and breaks the study order. What is on today's list or was put somewhere by hand stays.
  */
-function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext, regroup = false): Answer {
+export function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext, regroup: Regroup = false): Answer {
   const asked = apply(changes, snapshot, ctx)
   if ('error' in asked) return { ok: false, soft: false, ...asked }
   const { onDay, free, ids } = asked
@@ -120,6 +123,7 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
     for (const d of before.cal.days.map((x) => x.date)) if ((wish.from && d < wish.from) || (wish.until && d > wish.until)) forbid(id, d)
     for (const d of wish.except ?? []) forbid(id, d)
   }
+  if (regroup === 'ahead') for (const t of input.topics) if (!t.doneOn) forbid(t.id, base.today)
   const wished = (i: Input): Input => ({ ...i, topics: i.topics.map((t) => (never.has(t.id) ? { ...t, wishes: { ...t.wishes, ...Object.fromEntries([...never.get(t.id)!].map((d) => [d, 'never' as const])) } } : t)) })
 
   /** Makes a plan, and again without the days that turn out to break a rule about the whole day. */
@@ -254,7 +258,7 @@ function answer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: P
 function firstAnswer(changes: ProposedChange[], snapshot: ScheduleSnapshot, params: ProposeParams, ctx: ProposeContext): Answer {
   const least = answer(changes, snapshot, params, ctx)
   if (params.rebuild || !changes.some((c) => c.op === 'add_exam')) return least
-  const grouped = answer(changes, snapshot, params, ctx, true)
+  const grouped = answer(changes, snapshot, params, ctx, 'new_exam')
   if (!grouped.ok || !least.ok) return grouped.ok ? grouped : least
   const cost = ({ options: [best] }: { options: Candidate[] }) => best
     ? [best.parked, Number(best.full), best.option.impact.exceptionDays?.length ?? 0, best.extra]

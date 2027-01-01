@@ -5,6 +5,7 @@ import { oldDayEngine } from './day-engine-old'
 import { overdueExamPrep } from './home'
 import { unfinishedToday } from './move-day'
 import { calculate } from './planner'
+import { replanAhead, type DayLength } from './planner/ahead'
 import { newDayEngine } from './planner/day'
 import { fromSnapshot } from './planner/from-snapshot'
 import { examById } from './rules'
@@ -237,6 +238,9 @@ export interface Place {
   status?: 'pending' | 'spillover'
 }
 
+/** Where everything was, and how long the days were. */
+export interface HomeUndo { places: Place[]; days: DayLength[] }
+
 /** What the engine decided for a button. The page only puts it into words. */
 export interface HomeDecision extends Omit<PutOffResult, 'moves'> {
   /** The topics it was about. */
@@ -245,12 +249,14 @@ export interface HomeDecision extends Omit<PutOffResult, 'moves'> {
   places: Place[]
   /** Every place as it was; null when there is no way back, because a day has passed. */
   undo: Place[] | null
+  /** The topic came from a later day, so everything after today is planned again. */
+  ahead: { days: DayLength[]; undoDays: DayLength[] } | null
   /** Another subject that had to move to make room. */
   alsoMoved: { id: number; date: IsoDate } | null
   /** "I didn't finish everything": where homework went, and how much could not move. */
   homeworkTo: IsoDate | null
   homeworkStays: number
-  /** Today's work in minutes when it is more than the day has room for. */
+  /** Today's work in minutes, with what is done already, when it is more than the day has room for. */
   longDay: number | null
 }
 
@@ -271,7 +277,8 @@ export function decideHome(s: ScheduleSnapshot, action: HomeAction, topicIds: re
       alsoMoved: other ? { id: other.itemId, date: other.newDate! } : null,
       homeworkTo: homework[0]?.date ?? null,
       homeworkStays,
-      longDay: null
+      longDay: null,
+      ahead: null
     }
   }
 
@@ -279,7 +286,9 @@ export function decideHome(s: ScheduleSnapshot, action: HomeAction, topicIds: re
     const topics = s.items.filter((i) => topicIds.includes(i.id) && i.kind === 'exam_prep' && i.status !== 'done')
     const moves: ItemMove[] = topics.map((i) => ({ itemId: i.id, newDate: s.today, newStatus: 'pending' }))
     const after = applyMoves({ ...s, items: s.items.map((i) => (topics.includes(i) ? { ...i, status: 'pending' as const } : i)) }, moves)
-    return { ...decision(topics.map((i) => i.id), { ...NOTHING, moves }), longDay: engineOf(s).todayTooFull(after) ? dayLoadMinutes(s.today, after) : null }
+    const doneToday = s.items.filter((i) => i.scheduledDate === s.today && i.status === 'done').reduce((sum, i) => sum + i.estMinutes, 0)
+    const replan = topics.some((i) => i.status === 'pending' && i.scheduledDate > s.today) ? replanAhead(after) : null
+    return { ...decision(topics.map((i) => i.id), { ...NOTHING, moves: [...moves, ...(replan?.moves ?? [])] }), ahead: replan && { days: replan.days, undoDays: replan.undoDays }, longDay: engineOf(s).todayTooFull(after) ? dayLoadMinutes(s.today, after) + doneToday : null }
   }
   if (action === 'not_today') {
     const vocab = s.items.filter((i) => topicIds.includes(i.id) && isVocabSession(i) && i.status === 'pending')

@@ -172,6 +172,7 @@
       "tick": "Mark as done",
       "untick": "Mark as not done",
       "doneEarly": "Nice, done early! Moved to today.",
+      "doneEarlyReplanned": "Nice, done early! The rest of your plan is updated.",
       "notFinished": "Not finished",
       "didntFinish": "I didn't finish everything",
       "movedTo": "Moved to {date}.",
@@ -687,6 +688,7 @@
       "someMoved": "I found a new day for 1 topic. | I found a new day for {count} topics.",
       "alsoMoved": "{subject} moves to {day} to make room.",
       "lastDay": "The last good day is {day}.",
+      "replanned": "The rest of your plan is updated.",
       "longDay": "That's about {hours} hours of work today.",
       "homeworkMoved": "Homework moves to {day}.",
       "say": {

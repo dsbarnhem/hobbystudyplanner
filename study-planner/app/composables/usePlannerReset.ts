@@ -26,7 +26,7 @@ export function usePlannerReset() {
   const checkinDay = useState<string>('planner.checkinDay', () => '')
   const chatEpoch = useState<number>('planner.chatEpoch', () => 0)
   const madeProgressIds = useState<number[]>('planner.madeProgressIds', () => [])
-  const earlyDoneDays = useState<Record<number, string>>('planner.earlyDoneDays', () => ({}))
+  const earlyDoneDays = useState<Record<number, unknown>>('planner.earlyDoneDays', () => ({}))
   const activeProposal = useState<unknown>('planner.activeProposal', () => null)
   const planOpen = useState<boolean>('planner.planOpen', () => false)
   const planEpoch = useState<number>('planner.planEpoch', () => 0)

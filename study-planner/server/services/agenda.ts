@@ -1,11 +1,13 @@
 import type { IsoDate, StudyItem, TaskKind } from '#shared/types/planner'
 import { planChange, resolveItemPatch, type ItemPatch } from '#shared/utils/changes'
 import { addDays, dateRange, daysBetween } from '#shared/utils/dates'
+import type { HomeUndo } from '#shared/utils/engine-today'
 import { dayInfo, isDayComplete, itemsOn } from '#shared/utils/rules'
 import { dayBudgetMinutes, dayLoadMinutes, revisionDates } from '#shared/utils/workload'
 import { loadSnapshot, mapItem, useDb } from '../utils/db'
 import { deleteItemQuery, detachRevisionsQuery, queriesForStep, syncTopicQueries, updateItemQuery } from '../utils/mutations'
 import { saveDirect } from './direct'
+import { replanAfterEarlyDone } from './home'
 import type { ServiceResult } from './student'
 
 const MAX_AGENDA_RANGE_DAYS = 62
@@ -90,7 +92,7 @@ export async function updateTask(
   today: IsoDate,
   taskId: number,
   patch: ItemPatch
-): Promise<ServiceResult<{ item: StudyItem; dayCompleted: boolean }>> {
+): Promise<ServiceResult<{ item: StudyItem; dayCompleted: boolean; replanned: HomeUndo | null }>> {
   const snapshot = await loadSnapshot(profileId, today)
   const existing = snapshot.items.find((i) => i.id === taskId)
   if (!existing) return { ok: false, error: 'not_found' }
@@ -106,7 +108,9 @@ export async function updateTask(
   const updated = mapItem(row)
   const items = snapshot.items.map((i) => (i.id === taskId ? updated : i))
   const dayCompleted = updated.status === 'done' && isDayComplete(updated.scheduledDate, items)
-  return { ok: true, data: { item: updated, dayCompleted } }
+  const early = updated.status === 'done' && existing.status === 'pending' && existing.scheduledDate > today && updated.scheduledDate === today
+  const replanned = early ? await replanAfterEarlyDone(profileId, { ...snapshot, items }) : null
+  return { ok: true, data: { item: updated, dayCompleted, replanned } }
 }
 
 /** Adds several tasks: all of them or none. */
