@@ -44,8 +44,8 @@ export interface AgentStore {
   create(profileId: OwnerId): Promise<Session>
   /** null when the session does not exist or belongs to another profile. */
   load(sessionId: string, profileId: OwnerId): Promise<Session | null>
-  /** Saves the turn and the new state together. Fails if that turn index is already taken. */
-  saveTurn(sessionId: string, turn: Turn, state: SessionState): Promise<void>
+  /** Saves the turn and the new state together. False, and nothing saved, when another message already took that index. */
+  saveTurn(sessionId: string, turn: Turn, state: SessionState): Promise<boolean>
   /** Only call with a sessionId that came out of create() or load(). */
   toolResult(sessionId: string, key: string): Promise<string | null>
   /** Sessions with at least one turn, newest first. */
@@ -89,10 +89,11 @@ export function memoryStore(): AgentStore & { logs: LogEntry[] } {
     async saveTurn(sessionId, turn, state) {
       const s = sessions.get(sessionId)
       if (!s) throw new Error('Session not found')
-      if (turn.index !== s.turns.length) throw new Error('Turn already saved')
+      if (turn.index !== s.turns.length) return false
       s.turns.push(structuredClone(turn))
       s.state = structuredClone(state)
       s.updatedAt = new Date().toISOString()
+      return true
     },
     async toolResult(sessionId, key) {
       for (const t of sessions.get(sessionId)?.turns ?? []) if (t.toolResults?.[key] !== undefined) return t.toolResults[key]!

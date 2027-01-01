@@ -155,3 +155,46 @@ describe('skills with files and tools', () => {
     }
   })
 })
+
+describe('two messages in one session at the same time', () => {
+  /** Every model call waits until both messages have started, so both take the same turn number. */
+  const together = (answers: Record<string, LlmReply[]>, options: Partial<AgentOptions> = {}) => {
+    const store = memoryStore()
+    let arrived = 0
+    let open = () => {}
+    const both = new Promise<void>((resolve) => { open = resolve })
+    const llm: LlmClient = {
+      async generate(req) {
+        const who = Object.keys(answers).find((k) => text(req.contents).includes(k))!
+        if (++arrived === Object.keys(answers).length) open()
+        await both
+        return answers[who]!.shift()!
+      }
+    }
+    return { store, agent: createAgent({ llm, store, instructions: 'BASE', workspace: false, ...options }) }
+  }
+
+  it('both answers arrive and both are saved', async () => {
+    const { agent, store } = together({ ONE: [say('answer one')], TWO: [say('answer two')], THREE: [say('answer three')] })
+    const { id } = await store.create(1)
+    const r = await Promise.all(['ONE', 'TWO', 'THREE'].map((message) => agent.send({ message, profileId: 1, sessionId: id })))
+    expect(r.map((x) => x.text)).toEqual(['answer one', 'answer two', 'answer three'])
+    expect(r.every((x) => x.status === 'ok' && x.sessionId === id)).toBe(true)
+    const said = await store.messages(id, 1)
+    expect(said!.map((m) => m.reply).sort()).toEqual(['answer one', 'answer three', 'answer two'])
+    expect((await store.load(id, 1))!.turns.map((t) => t.index)).toEqual([0, 1, 2])
+  })
+
+  it('the one that moves up takes its stored results along, under its own number', async () => {
+    const long = defineTool({ name: 'long', description: 'l', schema: z.object({ v: z.string() }), run: ({ v }) => ({ value: v.repeat(600) }) })
+    const { agent, store } = together({ ONE: [calls(['long', { v: 'a' }]), say('one')], TWO: [calls(['long', { v: 'b' }]), say('two')] }, { tools: [long], pageChars: 400 })
+    const { id } = await store.create(1)
+    await Promise.all(['ONE', 'TWO'].map((message) => agent.send({ message, profileId: 1, sessionId: id })))
+    const { turns } = (await store.load(id, 1))!
+    for (const t of turns) {
+      expect(text(t.contents)).toContain(`t${t.index}.r1`)
+      expect(text(t.contents)).not.toContain(`t${1 - t.index}.r1`)
+      expect(await store.toolResult(id, `t${t.index}.r1`)).toContain(t.userText === 'ONE' ? 'aaa' : 'bbb')
+    }
+  })
+})

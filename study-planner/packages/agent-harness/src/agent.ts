@@ -4,11 +4,11 @@ import { createContextManager, defaultCompression, type CompressionOptions, type
 import { Cancelled, orCancelled } from './cancel.ts'
 import { classifyLlmError, replyText, type LlmClient, type LlmError, type LlmHooks, type LlmReply, type LlmRequest, type UsageTotals } from './llm.ts'
 import { UPDATE_STATE, emptyState, openSteps, updateStateTool, type SessionState } from './memory.ts'
-import { READ_TOOL_RESULT, messageKey, pageResult, readToolResultTool, resultKey } from './paging.ts'
+import { READ_TOOL_RESULT, messageKey, pageResult, readToolResultTool, renumberKeys, resultKey } from './paging.ts'
 import { expandPlaceholders } from './placeholders.ts'
 import { CONTINUE, CUT_OFF, FINAL_STEP, LAYOUT_RULES, badPlaceholders, leaksNote, openPlan, placeholderRules, review, structuredAnswer as structuredAnswerNote } from './prompts.ts'
 import { LOAD_SKILL, READ_SKILL_FILE, activateSkill, activeSkills, renderSkills, skillTools, type Skill } from './skills.ts'
-import { memoryStore, type AgentStore } from './store.ts'
+import { memoryStore, type AgentStore, type Turn } from './store.ts'
 import { createTextStream, type TextEvent, type TextStream } from './stream.ts'
 import { runTool, toDeclaration, type AnyTool, type OwnerId, type ToolContext } from './tools.ts'
 import { READ_FILE, WORKSPACE_TOOLS, workspaceTools, type WorkspaceOptions } from './workspace.ts'
@@ -461,7 +461,7 @@ export function createAgent({
         full[messageKey(turnIndex, 'user')] = userText
         full[messageKey(turnIndex, 'reply')] = shown
         const toolResults = Object.fromEntries(Object.entries(full).filter(([, value]) => placeholders || value.length >= Math.min(MIN_STORED_CHARS, pageChars)))
-        await db.saveTurn(session.id, { index: turnIndex, userText, reply: shown, contents, toolResults }, state)
+        await saveNext(db, profileId, session.id, { index: turnIndex, userText, reply: shown, contents, toolResults }, state)
         const result: Omit<SendResult, 'steps' | 'usage' | 'context'> = { sessionId: session.id, text, status: text ? 'ok' : 'empty', toolCalls, skillsUsed }
         if (input.schema) {
           try {
@@ -545,6 +545,30 @@ const plainText = (text: string) => text.replace(/<(\s*\/?\s*runtime\b)/gi, '‹
 
 /** Thrown by the model wrapper in `send` once the failure is recorded. Never leaves the harness. */
 class ModelFailure extends Error {}
+
+/** How often a turn may find its place taken before giving up. */
+const MAX_SAVE_TRIES = 10
+
+/**
+ * Saves the turn. Two messages in one session can run at the same time; the slower one then goes after the other, with its
+ * keys renumbered. The state of the other one stays, because this turn never saw it.
+ */
+async function saveNext(store: AgentStore, profileId: OwnerId, sessionId: string, turn: Turn, state: SessionState): Promise<void> {
+  if (await store.saveTurn(sessionId, turn, state)) return
+  for (let n = 1; n < MAX_SAVE_TRIES; n++) {
+    const now = await store.load(sessionId, profileId)
+    if (!now) throw new Error('Session not found')
+    const rename = (text: string) => renumberKeys(text, turn.index, now.nextTurn)
+    const moved: Turn = {
+      ...turn,
+      index: now.nextTurn,
+      contents: JSON.parse(rename(JSON.stringify(turn.contents))) as Content[],
+      toolResults: Object.fromEntries(Object.entries(turn.toolResults ?? {}).map(([key, value]) => [rename(key), value]))
+    }
+    if (await store.saveTurn(sessionId, moved, now.state)) return
+  }
+  throw new Error('The turn could not be saved: its place was taken every time')
+}
 
 /** Puts the caller's chat history into a fresh in-memory session. */
 async function seedHistory(store: AgentStore, history: NonNullable<SendInput['history']>, profileId: OwnerId, limits: AgentOptions['historyLimits'] = {}) {

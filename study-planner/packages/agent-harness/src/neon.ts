@@ -38,15 +38,18 @@ export function neonStore(sql: NeonQueryFunction<false, false>, { retentionDays 
       }
     },
     async saveTurn(sessionId, turn, state) {
-      // One statement, so it is atomic. The primary key rejects a second save of the same turn.
-      await sql`
+      // One statement, so it is atomic. Of two messages that take the same turn, only the first is saved here.
+      const rows = await sql`
         WITH t AS (
           INSERT INTO agent_turns (session_id, turn_index, user_text, reply, contents, tool_results)
           VALUES (${sessionId}, ${turn.index}, ${turn.userText}, ${turn.reply}, ${JSON.stringify(turn.contents)}::jsonb, ${JSON.stringify(turn.toolResults ?? {})}::jsonb)
+          ON CONFLICT (session_id, turn_index) DO NOTHING
           RETURNING session_id
         )
         UPDATE agent_sessions SET state = ${JSON.stringify(state)}::jsonb, updated_at = NOW()
-        WHERE id IN (SELECT session_id FROM t)`
+        WHERE id IN (SELECT session_id FROM t)
+        RETURNING id`
+      return rows.length > 0
     },
     async toolResult(sessionId, key) {
       const rows = await sql`SELECT tool_results->>${key} AS value FROM agent_turns WHERE session_id = ${sessionId} AND tool_results->>${key} IS NOT NULL LIMIT 1`

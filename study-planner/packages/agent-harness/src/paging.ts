@@ -11,6 +11,8 @@ export const READ_TOOL_RESULT = 'read_tool_result'
 
 export const resultKey = (turn: number, n: number) => `t${turn}.r${n}`
 export const messageKey = (turn: number, who: 'user' | 'reply') => `t${turn}.${who}`
+/** The same text, or JSON, with the keys of turn `from` written as keys of turn `to`. In JSON a key can come right after `\n`. */
+export const renumberKeys = (text: string, from: number, to: number) => text.replace(new RegExp(`(?<=\\b|\\\\[nrt])t${from}\\.(?=(?:r\\d+|user|reply)\\b)`, 'g'), `t${to}.`)
 
 /** Returns a stub for the model, or null when the result is small enough to send as-is. */
 export function pageResult(key: string, json: string, pageChars: number): Record<string, unknown> | null {
